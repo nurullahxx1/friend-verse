@@ -3,7 +3,7 @@ const upcomingGames = [
     theme: 'quiz',
     icon: '?',
     title: 'Beni ne kadar tanıyorsun?',
-    description: 'Kendin hakkında sorular hazırla. Paylaşma ve oynama yakında.',
+    description: 'Kendin hakkında sorular hazırla, bağlantıyı paylaş ve arkadaşlarının sonuçlarını gör.',
   },
   {
     theme: 'group',
@@ -34,7 +34,7 @@ function createGameCard(game, onCreateQuiz) {
   card.querySelector('h3').textContent = game.title;
   card.querySelector('p').textContent = game.description;
   if (game.theme === 'quiz') {
-    card.querySelector('.game-card__status').textContent = 'Soru hazırlama';
+    card.querySelector('.game-card__status').textContent = 'Arkadaşlık testi';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'quiz-button game-card__create';
@@ -45,7 +45,7 @@ function createGameCard(game, onCreateQuiz) {
   return card;
 }
 
-export function createDashboard(displayName, onCreateQuiz) {
+export function createDashboard(displayName, onCreateQuiz, onMyQuizzes) {
   const dashboard = document.createElement('main');
   dashboard.id = 'main';
   dashboard.className = 'dashboard layout-width';
@@ -72,5 +72,11 @@ export function createDashboard(displayName, onCreateQuiz) {
   const name = displayName?.trim() || 'arkadaşım';
   dashboard.querySelector('h1').textContent = `Merhaba, ${name}! 👋`;
   dashboard.querySelector('.game-grid').append(...upcomingGames.map(game => createGameCard(game, onCreateQuiz)));
+  const mine = document.createElement('button');
+  mine.className = 'quiz-button quiz-button--light game-card__create';
+  mine.type = 'button';
+  mine.textContent = 'Testlerim';
+  mine.addEventListener('click', onMyQuizzes);
+  dashboard.querySelector('.game-card--quiz').append(' ', mine);
   return dashboard;
 }

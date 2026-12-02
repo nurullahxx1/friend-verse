@@ -3,7 +3,7 @@ import { categories } from './question-suggestions.js';
 const counts = [5, 10, 15, 20];
 const letters = ['A', 'B', 'C', 'D'];
 
-export function createQuizEditor(onBack) {
+export function createQuizEditor(onBack, onSave) {
   const main = document.createElement('main');
   main.id = 'main';
   main.className = 'quiz-editor layout-width';
@@ -34,7 +34,7 @@ export function createQuizEditor(onBack) {
         <textarea id="quiz-question" rows="3" maxlength="180" placeholder="Örneğin: En sevdiğim yemek hangisi?"></textarea>
         <fieldset class="quiz-answers">
           <legend>Doğru cevap hangisi?</legend>
-          <p>Dört cevabı yaz ve yuvarlak işaretle doğru olanı seç.</p>
+          <p>Örnek seçenekleri değiştirebilir veya kendi cevaplarını yazabilirsin. Doğru cevabı seçmeyi unutma.</p>
           ${letters.map((letter, index) => `<div class="quiz-answer">
             <label for="quiz-option-${letter}">${letter}<span class="quiz-sr-only"> seçeneği</span></label>
             <input type="text" id="quiz-option-${letter}" maxlength="80" placeholder="Cevap yaz">
@@ -51,8 +51,10 @@ export function createQuizEditor(onBack) {
     <section class="quiz-panel" data-complete hidden>
       <span class="quiz-emblem" aria-hidden="true">✓</span>
       <h1 tabindex="-1">Harika! Sorularını hazırladın. 🎉</h1>
-      <p>Arkadaşlarına gönderme ve birlikte oynama özellikleri sonraki aşamada eklenecek.</p>
-      <button class="quiz-button" type="button" data-resume>Soruları düzenle</button>
+      <p>Testi kaydet ve arkadaşların için bir paylaşım bağlantısı oluştur.</p>
+      <p class="quiz-error" role="alert" data-save-error></p>
+      <button class="quiz-button" type="button" data-save>Testi kaydet</button>
+      <button class="quiz-button quiz-button--light" type="button" data-resume>Soruları düzenle</button>
     </section>
     <p class="quiz-note">Ana ekrana dönüp taslağına devam edebilirsin. Sayfayı yenilersen, tarayıcı sekmesini kapatırsan veya çıkış yaparsan taslağın silinir.</p>
     <dialog class="quiz-dialog" aria-labelledby="quiz-suggestions-title">
@@ -72,6 +74,7 @@ export function createQuizEditor(onBack) {
   const suggest = find('[data-suggest]');
   let questions = [];
   let index = 0;
+  let requestId;
 
   function show(screen) {
     for (const panel of screens) panel.hidden = panel !== screen;
@@ -161,6 +164,24 @@ export function createQuizEditor(onBack) {
     edit(index - 1);
   });
   find('[data-resume]').addEventListener('click', () => edit(index));
+  const saveButton = find('[data-save]');
+  saveButton.addEventListener('click', async () => {
+    saveButton.disabled = true;
+    find('[data-resume]').disabled = true;
+    saveButton.textContent = 'Kaydediliyor…';
+    const status = find('[data-save-error]');
+    status.textContent = '';
+    try {
+      requestId ??= crypto.randomUUID();
+      await onSave(questions, requestId);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      saveButton.disabled = false;
+      find('[data-resume]').disabled = false;
+      saveButton.textContent = 'Testi kaydet';
+    }
+  });
   find('[data-back]').addEventListener('click', () => {
     if (!editScreen.hidden) save();
     onBack();
@@ -189,26 +210,30 @@ export function createQuizEditor(onBack) {
   function showSuggestions(category) {
     dialogTitle.textContent = category[1];
     dialogContent.className = 'quiz-dialog-content';
-    dialogContent.replaceChildren(...category[2].map(text =>
-      dialogButton(text, () => chooseSuggestion(text, category))), dialogButton('Kategorilere dön', showCategories));
+    dialogContent.replaceChildren(...category[2].map(suggestion =>
+      dialogButton(suggestion[0], () => chooseSuggestion(suggestion, category))), dialogButton('Kategorilere dön', showCategories));
     dialogTitle.focus();
   }
 
-  function chooseSuggestion(text, category) {
+  function chooseSuggestion([text, options], category) {
     function apply() {
       question.value = text;
+      answers.forEach((input, index) => { input.value = options[index]; });
+      correct.forEach(input => { input.checked = false; });
       clearError();
       dialog.close('applied');
     }
-    if (!question.value.trim() || question.value === text) {
+    const hasDraft = question.value !== '' || answers.some(input => input.value !== '') ||
+      correct.some(input => input.checked);
+    if (!hasDraft) {
       apply();
       return;
     }
-    dialogTitle.textContent = 'Mevcut soru değişsin mi?';
+    dialogTitle.textContent = 'Öneriyi uygula mı?';
     const message = document.createElement('p');
-    message.textContent = `Mevcut sorunun yerine “${text}” yazılacak. Cevap seçimlerin korunacak.`;
-    dialogContent.replaceChildren(message, dialogButton('Mevcut soruyu koru', () => showSuggestions(category)),
-      dialogButton('Soruyu değiştir', apply, 'quiz-button'));
+    message.textContent = 'Bu öneriyi seçersen mevcut soru ve cevap seçeneklerin değiştirilecek. Devam etmek istiyor musun?';
+    dialogContent.replaceChildren(message, dialogButton('Vazgeç', () => showSuggestions(category)),
+      dialogButton('Öneriyi uygula', apply, 'quiz-button'));
     dialogTitle.focus();
   }
 
