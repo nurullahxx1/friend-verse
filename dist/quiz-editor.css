@@ -51,6 +51,7 @@
   transform: rotate(-6deg);
 }
 .quiz-note { color: var(--muted); font-size: .875rem; margin: 1rem 0 0; }
+.quiz-note:empty { margin: 0; }
 .quiz-flow, .quiz-share, .quiz-list, .quiz-choice-list {
   display: grid;
   gap: .8rem;

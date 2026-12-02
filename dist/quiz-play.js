@@ -61,8 +61,11 @@ async function request(action, body = {}) {
   return data;
 }
 
-export async function storeQuiz(ownerName, questions, requestId) {
-  await request('session');
+export function registerGuest(displayName) {
+  return request('session', { displayName: displayName || null });
+}
+
+export function storeQuiz(ownerName, questions, requestId) {
   return request('create', { ownerName: ownerName || 'Arkadaşın', questions, requestId });
 }
 
@@ -165,7 +168,7 @@ export function quizOwnerView(onHome, initialQuiz = null) {
       for (const quiz of quizzes) {
         const card = element('article', '', 'quiz-record');
         card.append(element('h2', `${quiz.owner_name} · ${quiz.total} soru`),
-          element('p', `${formatDate(quiz.created_at)} · ${quiz.active ? 'Bağlantı açık' : 'Bağlantı kapalı'}`),
+          element('p', `${formatDate(quiz.created_at)} · ${quiz.completed_count ?? 0} tamamlanan çözüm · ${quiz.active ? 'Bağlantı açık' : 'Bağlantı kapalı'}`),
           button('Sonuçları gör', () => showResults(quiz.id)), shareControls(quiz),
           disableControl(quiz, showMine));
         list.append(card);
@@ -185,6 +188,7 @@ export function quizOwnerView(onHome, initialQuiz = null) {
       if (page > 0) controls.append(button('Önceki sayfa', () => showResults(id, page - 1)));
       if (more) controls.append(button('Sonraki sayfa', () => showResults(id, page + 1)));
       screen.show('Test sonuçları', element('p', `${quiz.owner_name} · ${quiz.total} soru · ${count} tamamlanan test`),
+        element('p', 'Görünen adlar oyuncuların seçtiği takma adlardır. Aynı adla yapılan tamamlamalar ayrı gösterilir.', 'quiz-note'),
         count ? list : element('p', 'Henüz kimse testini çözmedi. Bağlantıyı arkadaşlarınla paylaşarak başlayabilirsin! 💌'),
         controls, shareControls(quiz), disableControl(quiz, () => showResults(id, page)), back(), home());
     }, () => showResults(id, page), back);

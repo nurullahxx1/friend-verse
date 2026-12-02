@@ -34,7 +34,7 @@ export function mountAuthDialog(onGuestContinue) {
           <input id="guest-display-name" name="displayName" type="text" maxlength="24"
             placeholder="Adın veya takma adın" aria-describedby="guest-display-note" />
           <button type="submit" class="auth-dialog__submit">Devam et</button>
-          <p id="guest-display-note" class="auth-dialog__note">Görünen adın, çıkış yapana veya sayfayı yenileyene kadar kullanılır.</p>
+          <p id="guest-display-note" class="auth-dialog__note">Yazarsan takma adın, testlerini bu tarayıcıda yönetebilmen için misafir oturumuna kaydedilir.</p>
         </form>
       </section>
     </div>

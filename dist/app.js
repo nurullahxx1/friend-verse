@@ -2,7 +2,7 @@ import { appConfig } from './config.js';
 import { createDashboard } from './dashboard.js';
 import { mountAuthDialog } from './dialogs.js';
 import { createQuizEditor } from './quiz-editor.js';
-import { playerView, quizOwnerView, storeQuiz } from './quiz-play.js';
+import { playerView, quizOwnerView, registerGuest, storeQuiz } from './quiz-play.js';
 
 const app = document.querySelector('#app');
 const header = document.querySelector('#header-template').content.firstElementChild.cloneNode(true);
@@ -10,6 +10,7 @@ const landing = document.querySelector('#landing-template').content.firstElement
 const sessionControls = header.querySelector('.session-controls');
 const tagline = header.querySelector('.site-tagline');
 const logoutButton = header.querySelector('.logout-button');
+let guestQueue = Promise.resolve();
 
 document.documentElement.lang = appConfig.locale;
 document.title = appConfig.name;
@@ -23,6 +24,18 @@ heroImage.addEventListener('error', () => {
 
 const authDialog = mountAuthDialog((displayName) => {
   let editor;
+  let registered = false;
+  function connectGuest() {
+    const attempt = guestQueue.then(() => registerGuest(displayName));
+    guestQueue = attempt.catch(() => {});
+    return attempt.then(() => { registered = true; });
+  }
+  const guestStatus = document.createElement('p');
+  guestStatus.className = 'quiz-note';
+  guestStatus.setAttribute('role', 'status');
+  const registration = connectGuest().catch(() => {
+    guestStatus.textContent = 'Misafir kaydı şu anda sunucuya yazılamadı. Sorularını hazırlayabilirsin. Testi kaydederken yeniden deneyeceğiz.';
+  });
   const home = () => showPage(dashboard);
   function openEditor() {
     editor ??= createQuizEditor(() => {
@@ -30,13 +43,22 @@ const authDialog = mountAuthDialog((displayName) => {
       showAtTop(dashboard.querySelector('.game-card__create'));
     }, async (questions, requestId) => {
       const current = editor;
+      await registration;
+      if (!registered) {
+        await connectGuest();
+        guestStatus.textContent = '';
+      }
       const quiz = await storeQuiz(displayName, questions, requestId);
       if (current.isConnected) showPage(quizOwnerView(home, quiz));
       editor = null;
     });
     showPage(editor);
   }
-  const dashboard = createDashboard(displayName, openEditor, () => showPage(quizOwnerView(home)));
+  const dashboard = createDashboard(displayName, openEditor, async () => {
+    await registration;
+    if (dashboard.isConnected) showPage(quizOwnerView(home));
+  });
+  dashboard.querySelector('.dashboard-welcome').after(guestStatus);
   landing.replaceWith(dashboard);
   tagline.hidden = true;
   sessionControls.hidden = false;

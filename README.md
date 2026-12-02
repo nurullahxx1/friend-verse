@@ -23,7 +23,7 @@ Kaydedilmemiş taslak açık sayfada kalır. GitHub, Google, e-posta veya telefo
 
 ## Vercel’de kalıcı kayıt ve paylaşımı açma
 
-1. Supabase’de bir Postgres projesi aç. SQL Editor’da [migration dosyasını](migrations/001_quizzes.sql) bir kez çalıştır. Bu dosya yalnızca `friendverse` şemasını hazırlar. Şemayı Supabase Data API’nin açık şemalarına ekleme.
+1. Mevcut Supabase Postgres projesini kullan. Yeni bir kurulumda SQL Editor’da önce [001_quizzes.sql](migrations/001_quizzes.sql), sonra [002_guest_sessions.sql](migrations/002_guest_sessions.sql) çalıştır. İlk migration zaten uygulandıysa yalnızca 002’yi çalıştır. 002, önceki testleri ve sonuçları korur. Şemayı Supabase Data API’nin açık şemalarına ekleme.
 2. Supabase **Connect** ekranından **Transaction pooler** bağlantı bilgisini al. Vercel projesinde **Settings → Environment Variables** bölümünde **Production** için `DATABASE_URL` değişkenini oluştur. Bağlantı değerini doğrudan Vercel’e gir. Parolada özel karakter varsa URI biçiminde kodlandığından emin ol ve bağlantıyı TLS üzerinden kullan. Bu değer kaynak koduna, sohbete veya istemci ortam değişkenlerine konmamalı. Bkz. [Supabase bağlantı rehberi](https://supabase.com/docs/guides/database/connecting-to-postgres) ve [Vercel ortam değişkenleri](https://vercel.com/docs/environment-variables).
 3. Güncel kodu Vercel’e bağlı GitHub deposunun üretim dalına gönder ve dağıtımı başlat. Vercel kök dizini repo kökü olmalıdır. `vercel.json` statik dosyaları `dist` üzerinden sunar ve `/test/<token>` yolunu açar. `api/quiz.js` sunucuda çalışır. Preview kullanacaksan üretim verilerinden ayrı bir veri tabanı önerilir.
 4. Kullanıcılara üretimdeki HTTPS adresini paylaş. Vercel’de projeye erişim koruması uygulanıyorsa, arkadaşların için üretim adresinin oturum açmadan erişilebilir olduğunu gizli sekmeden kontrol et. Sahiplik çerezi alan adına bağlı olduğu için test oluşturma ve yönetimde aynı adresi kullan.
@@ -33,9 +33,24 @@ Kaydedilmemiş taslak açık sayfada kalır. GitHub, Google, e-posta veya telefo
 
 Misafir olarak oluşturduğun testleri **Testlerim** bölümünde aynı adresi ve tarayıcı profilini kullanarak yönetebilirsin. Sunucu sahiplik anahtarını `HttpOnly`, `SameSite=Strict`, üretimde `Secure` nitelikli ve bir yıl ömürlü çerez ile saklar; veri tabanında anahtarın özeti bulunur. Uygulamadan çıkmak bu ayrı sahiplik çerezini silmez. Çerez silinir, süresi dolar veya başka cihaz kullanılırsa erişim kaybolabilir. Yönetici kurtarma mekanizması bulunmuyor.
 
+Misafir olarak devam edildiğinde mevcut tarayıcı anahtarının özeti, ilk kayıt zamanı ve varsa girilen son takma ad saklanır. Adsız devam edilirse misafir ad alanı boş kalır. Paylaşım kartında adsız test sahibi için “Arkadaşın” ifadesi kullanılır. Siteyi yalnızca açan ziyaretçiye misafir kaydı oluşturulmaz. E-posta, telefon, şifre, kesin konum, rehber veya dosya toplanmaz.
+
 Paylaşım bağlantısı 256 bit rastgele bir erişim anahtarıdır. Sahibi daha sonra aynı bağlantıyı tekrar kopyalayabildiği için anahtar, doğrudan web erişimine kapalı şemada saklanır. Oyuncuların cevapları puanlama için kullanılır; tek tek cevaplar saklanmaz. Sonuçta görünen ad, özet puan ve tamamlanma zamanı saklanır. Uygulama belirli bir saklama süresi vaat etmez. Öneri, kullanım politikasını belirledikten sonra örneğin bir yıl geçince testleri ve ilişkili sonuçları silen zamanlanmış bir işlem uygulamaktır. Hız sınırı tablosundaki bir günden eski sayaçlar için düzenli temizlik planlanabilir.
 
 Hız sınırları Postgres’te atomik olarak güncellenir ve sunucu örnekleri arasında paylaşılır. IP tabanlı sınır aynı ağı kullanan kişileri etkileyebilir. Yüksek trafik bekleniyorsa bu uygulama sınırlarına ek olarak Vercel Firewall üzerinde API’ye yönelik bir sınır değerlendirilebilir.
+
+## Uygulama sahibinin kullanım özeti
+
+Uygulamada yönetici hesabı veya yönetici paneli yoktur. Yetkili Supabase proje hesabınla SQL Editor’da yalnızca toplamları görmek için şu sorguyu kullanabilirsin:
+
+```sql
+SELECT
+  (SELECT count(*) FROM friendverse.quizzes) AS olusturulan_testler,
+  (SELECT count(*) FROM friendverse.results) AS tamamlanan_cozumler,
+  (SELECT count(*) FROM friendverse.guests) AS misafir_tarayici_kayitlari;
+```
+
+Bir misafir kaydı bir tarayıcı yetkisini temsil eder ve eski test sahipleri de bu sayıya dahildir. Tekil kişi, hesap veya site ziyareti sayısı ölçülmez. İleride uygulama içi yönetim gerekirse, gerçek kimlik sağlayıcısı ve sunucuda doğrulanan yönetici rolü kurulmalıdır. Silme için sonraki adım, doğrulanmış test sahibinin kendi testini silebilmesi ve saklama süresi belirlendikten sonra eski, ilişkisiz misafir kayıtlarının temizlenmesidir.
 
 ## Testler
 

@@ -64,6 +64,22 @@ async function limit(db, action, req, owner) {
 const cardFields = 'id, owner_name, share_token, active, created_at, jsonb_array_length(questions) AS total';
 const resultFields = 'player_name, correct, total, percentage, completed_at';
 
+async function registerGuest(db, body, credential) {
+  const hasName = keys(body, ['displayName']);
+  const name = hasName ? cleanText(body.displayName, 24) : null;
+  if ((!hasName && !keys(body, [])) || (hasName && body.displayName !== null && !name)) {
+    fail(400, 'Görünen adını kontrol et.');
+  }
+  const guest = credential || randomToken();
+  await db.query(
+    `INSERT INTO friendverse.guests AS g (owner_hash, display_name)
+     VALUES ($1, $2)
+     ON CONFLICT (owner_hash) DO UPDATE SET display_name = EXCLUDED.display_name
+     WHERE $3 AND g.display_name IS DISTINCT FROM EXCLUDED.display_name`,
+    [hash(guest), name, hasName]);
+  return guest;
+}
+
 async function create(db, owner, body) {
   const questions = readQuestions(body?.questions);
   const name = cleanText(body?.ownerName, 24);
@@ -72,9 +88,11 @@ async function create(db, owner, body) {
   }
   const { rows: [row] } = await db.query(
     `INSERT INTO friendverse.quizzes AS q (id, owner_hash, request_id, share_token, owner_name, questions)
-     VALUES ($1, $2, $3, $4, $5, $6)
+     SELECT $1::uuid, $2, $3::uuid, $4, $5, $6::jsonb WHERE EXISTS
+       (SELECT 1 FROM friendverse.guests WHERE owner_hash=$2)
      ON CONFLICT (owner_hash, request_id) DO UPDATE SET request_id = q.request_id
      RETURNING ${cardFields}`, [randomUUID(), owner, body.requestId, randomToken(), name, JSON.stringify(questions)]);
+  if (!row) fail(403, 'Misafir oturumun doğrulanamadı. Tekrar dene.');
   return row;
 }
 
@@ -114,7 +132,8 @@ async function run(db, action, req, res, body, credential, cookie, secure) {
   await limit(db, action, req, owner);
   switch (action) {
     case 'session': {
-      if (!credential) res.setHeader('Set-Cookie', `${cookie}=${randomToken()}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? '; Secure' : ''}`);
+      const guest = await registerGuest(db, body, credential);
+      if (!credential) res.setHeader('Set-Cookie', `${cookie}=${guest}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? '; Secure' : ''}`);
       return {};
     }
     case 'play': {
@@ -130,7 +149,10 @@ async function run(db, action, req, res, body, credential, cookie, secure) {
   if (!owner) fail(403, 'Bu tarayıcıda test sahibi erişimi bulunamadı.');
   if (action === 'create') return create(db, owner, body);
   if (action === 'mine') {
-    return (await db.query(`SELECT ${cardFields} FROM friendverse.quizzes WHERE owner_hash=$1 ORDER BY created_at DESC, id DESC`, [owner])).rows;
+    return (await db.query(
+      `SELECT ${cardFields},
+         (SELECT count(*)::integer FROM friendverse.results WHERE quiz_id=q.id) AS completed_count
+       FROM friendverse.quizzes q WHERE owner_hash=$1 ORDER BY created_at DESC, id DESC`, [owner])).rows;
   }
   if (!uuid(body?.id)) fail(404, 'Bu teste erişilemiyor.');
   if (action === 'disable') {
