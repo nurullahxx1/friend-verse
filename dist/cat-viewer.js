@@ -183,6 +183,7 @@ export function mountCatViewer(host, cat) {
     mixer = new THREE.AnimationMixer(model.scene);
     if (idleClip) {
       idle = mixer.clipAction(idleClip);
+      idle.setEffectiveTimeScale(cat.animationSpeed ?? 1);
       switchClip(idle);
     }
 
@@ -240,10 +241,10 @@ export function mountCatViewer(host, cat) {
     camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
     camera.position.set(0, 0.62, 3.6);
     camera.lookAt(0, 0, 0);
-    scene.add(new THREE.HemisphereLight(0xfff8ef, 0xc5bad2, 2.15));
-    const key = new THREE.DirectionalLight(0xfff6eb, 2.75);
-    key.position.set(2, 4, 3);
-    const fill = new THREE.DirectionalLight(0xf0ebff, 0.75);
+    scene.add(new THREE.HemisphereLight(0xf8f5ef, 0xc7c1bc, 1.65));
+    const key = new THREE.DirectionalLight(0xfff5e6, 2.2);
+    key.position.set(2, 3.5, 3);
+    const fill = new THREE.DirectionalLight(0xe4edff, 0.58);
     fill.position.set(-2, 2, -3);
     scene.add(key, fill);
 

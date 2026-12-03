@@ -4,7 +4,7 @@ const profiles = [
   { id: 'black-cat', name: 'Siyah', eye: 'Sarı', description: 'Koyu tüyler ve hafif kalkık ön pati.' },
   { id: 'persian', name: 'Beyaz', eye: 'Kahverengi', description: 'Açık renk tüyler ve sakin bir oturuş.' },
   { id: 'siamese', name: 'Krem', eye: 'Mavi', description: 'Krem tüyler ve ince bir gövde.' },
-  { id: 'maine-coon', name: 'Kahverengi-beyaz', eye: 'Kahverengi', description: 'Kahverengi ve beyaz tüy lekeleri.', animation: 'Animation' },
+  { id: 'maine-coon', name: 'Kahverengi-beyaz', eye: 'Kahverengi', description: 'Kahverengi ve beyaz tüy lekeleri.', animation: 'Animation', animationSpeed: .86 },
   { id: 'ragdoll', name: 'Gri-beyaz', eye: 'Mavi', description: 'Gri ve açık renkli tüy geçişleri.' },
   { id: 'calico', name: 'Üç renkli', eye: 'Yeşil', description: 'Beyaz, krem ve gri tüy lekeleri.' },
 ];

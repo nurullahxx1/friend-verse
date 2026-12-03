@@ -277,20 +277,26 @@
 .cat-dock__button {
   display: grid;
   place-items: center;
-  inline-size: 3.6rem;
-  block-size: 3.15rem;
-  padding: .18rem;
-  border: 1px solid #d5c7ec;
-  border-radius: .95rem;
-  background: var(--white);
-  box-shadow: 0 3px 12px #3126521c;
+  inline-size: clamp(4.5rem, 19vw, 5.25rem);
+  block-size: clamp(3.9rem, 16vw, 4.65rem);
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  box-shadow: none;
 }
 
 .cat-dock__button .cat-preview {
   inline-size: 100%;
   block-size: 100%;
   min-block-size: 0;
-  border-radius: .75rem;
+  overflow: visible;
+  background: transparent;
+}
+
+.cat-dock__button .cat-preview img {
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px #241b3433);
 }
 .cat-visually-hidden {
   position: absolute;
