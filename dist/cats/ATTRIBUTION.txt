@@ -1,0 +1,21 @@
+Arkadaşlık Evreni — 3D kedi kaynakları
+
+Tabby Cat ve Kitten — Grab3D, CC0 1.0.
+https://grab3d.com/models/animals/tabby-cat/
+https://grab3d.com/models/animals/kitten/
+Turuncu tekir, gri tekir, siyah ve üç renkli seçeneklerinde kullanıldı.
+Geometri sadeleştirildi. Turuncu ve siyah varyantların tüy ve iris
+dokuları düzenlendi. Yerinde nefes animasyonu eklendi.
+
+Domestic cat sitting ve Domestic cat walking — Innerscene Corp, CC0 1.0.
+https://www.innerscene.com/tools/library/3d-parts
+Beyaz, krem ve gri-beyaz seçeneklerinde kullanıldı. Tüy ve iris
+renkleri düzenlendi ve yerinde nefes animasyonu eklendi.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Bicolor Cat — kenchoo, CC BY 4.0, kahverengi-beyaz renk uyarlaması.
+https://sketchfab.com/3d-models/bicolor-cat-e623a618ca344a8393d7ba4d63ec23cf
+Orijinal Fripouille modeli — guillaume bolis.
+https://sketchfab.com/3d-models/0ab14bf98e754f8d90fe1bf1c84ca66c
+Dosya kaynağı: https://github.com/code4fukui/vr-cats
+https://creativecommons.org/licenses/by/4.0/

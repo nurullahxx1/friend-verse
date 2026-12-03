@@ -23,7 +23,10 @@ export function createQuizEditor(onBack, onSave) {
       </form>
     </section>
     <section class="quiz-panel" data-edit hidden>
-      <h1 tabindex="-1">Testini oluştur</h1>
+      <div class="cat-editor-heading">
+        <h1 tabindex="-1">Testini oluştur</h1>
+        <div data-cat-editor-slot hidden></div>
+      </div>
       <p class="quiz-position" id="quiz-position"></p>
       <progress aria-labelledby="quiz-position"></progress>
       <form novalidate>
