@@ -12,7 +12,7 @@ python -m http.server 4173 --bind 127.0.0.1 --directory dist
 
 ### 3D kediler
 
-Misafir ekranındaki **Kedini seç** düğmesinden başlayabilirsin. Seçim açık sayfanın belleğinde tutulur ve çıkışta ya da yenilemede sıfırlanır. Seçim ekranı, ana ekran ve soru editörü modelin hafif önizlemesini kullanır. Profil seçilen GLB’yi yükler. Profil kapatıldığında 3D sahnenin kaynakları serbest bırakılır. İleride kalıcı tercih eklenirse bu akıştaki kedi kimliği, yetkili kullanıcı hesabına bağlanabilir.
+Misafir ekranında sağ alttaki kedi simgesinden **Kedi profilin** ekranını açıp kedini seçebilirsin. Seçim açık sayfanın belleğinde tutulur ve çıkışta ya da yenilemede sıfırlanır. Ana ekranın ve soru editörünün sağ altındaki küçük önizleme aynı kediyi gösterir. Büyük 3D model yalnızca profilde yüklenir. Profil kapatıldığında 3D sahnenin kaynakları serbest bırakılır. İleride kalıcı tercih eklenirse bu akıştaki kedi kimliği, yetkili kullanıcı hesabına bağlanabilir.
 
 [Model kaynakları ve lisanslar](dist/cats/ATTRIBUTION.txt). Three.js paketini değiştirdiğinde `npm run build:cat-viewer` ile tarayıcı paketini yeniden oluştur.
 

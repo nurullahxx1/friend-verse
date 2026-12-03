@@ -44,7 +44,7 @@ function page(title, description, backLabel, back) {
   return main;
 }
 
-export function createCatFeature({ onNavigate, onHome, onEditor }) {
+export function createCatFeature({ onNavigate, onHome }) {
   let selected = null;
   let viewer;
 
@@ -72,9 +72,10 @@ export function createCatFeature({ onNavigate, onHome, onEditor }) {
     }
   }
 
-  function openChoice(returnTo, back, backLabel) {
+  function openChoice(returnTo, backLabel) {
     const choice = page('Kendine bir kedi dost seç! 🐾',
-      'Sekiz farklı kedi arasından en sevdiğini seç. İstersen daha sonra değiştirebilirsin.', backLabel, back);
+      'Sekiz farklı kedi arasından en sevdiğini seç. İstersen daha sonra değiştirebilirsin.',
+      'Kedi profiline dön', () => openProfile(returnTo, backLabel));
     const form = element('form', 'cat-choice');
     const grid = element('fieldset', 'cat-choice__grid');
     grid.append(element('legend', 'cat-visually-hidden', 'Kedi seçenekleri'));
@@ -104,7 +105,7 @@ export function createCatFeature({ onNavigate, onHome, onEditor }) {
       const cat = cats.find(item => item.id === id);
       if (!cat) return;
       selected = cat;
-      openProfile(returnTo);
+      openProfile(returnTo, backLabel);
     });
 
     const footer = element('div', 'cat-choice__footer');
@@ -114,10 +115,11 @@ export function createCatFeature({ onNavigate, onHome, onEditor }) {
     onNavigate(choice);
   }
 
-  function openProfile(returnTo = onHome) {
-    const backLabel = returnTo === onEditor ? 'Soruya dön' : 'Ana ekrana dön';
+  function openProfile(returnTo, backLabel) {
     if (!selected) {
-      openChoice(returnTo, returnTo, backLabel);
+      const profile = page('Kedi profilin', 'Profilinde görmek istediğin kedi dostunu seç.', backLabel, returnTo);
+      profile.append(action('Kedini seç', () => openChoice(returnTo, backLabel), true));
+      onNavigate(profile);
       return;
     }
 
@@ -126,7 +128,7 @@ export function createCatFeature({ onNavigate, onHome, onEditor }) {
     host.setAttribute('aria-label', `${selected.name} görünümü`);
     const footer = element('div', 'cat-profile__footer');
     footer.append(element('p', 'cat-session-note', 'Seçimin yalnızca bu oturumda geçerli.'), action('Kediyi değiştir',
-      () => openChoice(returnTo, () => openProfile(returnTo), 'Kedi profiline dön'), true));
+      () => openChoice(returnTo, backLabel), true));
     const credits = element('a', 'cat-session-note', '3D model kaynakları ve lisanslar');
     credits.href = '/cats/ATTRIBUTION.txt';
     credits.target = '_blank';
@@ -136,26 +138,14 @@ export function createCatFeature({ onNavigate, onHome, onEditor }) {
     void displayModel(host, selected);
   }
 
-  function dashboardCard() {
-    const card = element('section', 'cat-widget cat-widget--dashboard');
-    const copy = element('div', 'cat-widget__copy');
-    copy.append(element('h2', '', selected?.name ?? 'Kedi dostun'),
-      element('p', '', selected ? `${selected.eye} gözlü` : 'Misafir oturumun için bir kedi seç.'));
-    card.append(preview(selected), copy, action(selected ? 'Kedi profilini aç' : 'Kedini seç', () => openProfile(), true));
-    return card;
+  function dockButton(returnTo = onHome, backLabel = 'Ana ekrana dön') {
+    const button = action('', () => openProfile(returnTo, backLabel));
+    button.className = 'cat-dock__button';
+    button.title = selected?.name ?? 'Kedi profilin';
+    button.setAttribute('aria-label', selected ? `Kedi profilini aç: ${selected.name}` : 'Kedi profilini aç');
+    button.append(preview(selected));
+    return button;
   }
 
-  function editorCard() {
-    const card = element('aside', 'cat-widget cat-widget--editor');
-    card.hidden = !selected;
-    if (!selected) return card;
-
-    card.setAttribute('aria-label', 'Kedi dostun');
-    const copy = element('div', 'cat-widget__copy');
-    copy.append(element('strong', '', selected.name), element('p', '', `${selected.eye} gözlü`));
-    card.append(preview(selected), copy, action('Kedi profili', () => openProfile(onEditor)));
-    return card;
-  }
-
-  return { dashboardCard, editorCard, openProfile, deactivate };
+  return { dockButton, deactivate };
 }

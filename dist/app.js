@@ -18,6 +18,10 @@ document.documentElement.lang = appConfig.locale;
 document.title = appConfig.name;
 header.querySelector('[data-app-name]').textContent = appConfig.name;
 app.append(header, landing);
+const catDock = document.createElement('div');
+catDock.className = 'cat-dock';
+catDock.hidden = true;
+app.append(catDock);
 
 const heroImage = landing.querySelector('.hero-art img');
 heroImage.addEventListener('error', () => {
@@ -26,7 +30,6 @@ heroImage.addEventListener('error', () => {
 
 const authDialog = mountAuthDialog((displayName) => {
   let editor;
-  let catCard;
   let registered = false;
   function connectGuest() {
     const attempt = guestQueue.then(() => registerGuest(displayName));
@@ -39,14 +42,10 @@ const authDialog = mountAuthDialog((displayName) => {
   const registration = connectGuest().catch(() => {
     guestStatus.textContent = 'Misafir kaydı şu anda sunucuya yazılamadı. Sorularını hazırlayabilirsin. Testi kaydederken yeniden deneyeceğiz.';
   });
-  const cats = createCatFeature({ onNavigate: showPage, onHome: home, onEditor: openEditor });
+  const cats = createCatFeature({ onNavigate: showPage, onHome: home });
   catFeature = cats;
   function home() {
-    const updated = cats.dashboardCard();
-    if (catCard) catCard.replaceWith(updated);
-    else guestStatus.after(updated);
-    catCard = updated;
-    showPage(dashboard);
+    showPage(dashboard, cats.dockButton());
   }
   function openEditor() {
     editor ??= createQuizEditor(() => {
@@ -63,11 +62,7 @@ const authDialog = mountAuthDialog((displayName) => {
       if (current.isConnected) showPage(quizOwnerView(home, quiz));
       editor = null;
     });
-    const catSlot = editor.querySelector('[data-cat-editor-slot]');
-    const companion = cats.editorCard();
-    catSlot.replaceChildren(...(companion ? [companion] : []));
-    catSlot.hidden = !companion || companion.hidden;
-    showPage(editor);
+    showPage(editor, cats.dockButton(openEditor, 'Soruya dön'));
   }
   const dashboard = createDashboard(displayName, openEditor, async () => {
     await registration;
@@ -96,6 +91,8 @@ if (location.pathname.startsWith('/test/')) {
 logoutButton.addEventListener('click', () => {
   catFeature?.deactivate();
   catFeature = undefined;
+  catDock.replaceChildren();
+  catDock.hidden = true;
   app.querySelector('#main').replaceWith(landing);
   sessionControls.hidden = true;
   tagline.hidden = false;
@@ -107,8 +104,10 @@ function showAtTop(heading) {
   heading.focus({ preventScroll: true });
 }
 
-function showPage(page) {
+function showPage(page, companion = null) {
   catFeature?.deactivate();
+  catDock.replaceChildren(...(companion ? [companion] : []));
+  catDock.hidden = !companion;
   app.querySelector('#main').replaceWith(page);
   showAtTop(page.querySelector('h1:not([hidden] h1)'));
 }
