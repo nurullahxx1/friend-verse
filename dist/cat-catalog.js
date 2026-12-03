@@ -13,5 +13,6 @@ export const cats = profiles.map(profile => ({
   ...profile,
   model: `/cats/${profile.id}.glb`,
   preview: `/cats/${profile.id}.webp`,
+  blinkPreview: `/cats/${profile.id}-blink.webp`,
   animation: profile.animation ?? 'Breathing',
 }));

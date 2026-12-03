@@ -14,8 +14,8 @@ function action(label, onClick, primary = false) {
   return button;
 }
 
-function preview(cat) {
-  const frame = element('span', 'cat-preview');
+function preview(cat, animated = false) {
+  const frame = element('span', animated ? 'cat-preview cat-preview--alive' : 'cat-preview');
   const placeholder = element('span', 'cat-preview__paw', '🐾');
   placeholder.setAttribute('aria-hidden', 'true');
   frame.append(placeholder);
@@ -28,6 +28,15 @@ function preview(cat) {
     image.addEventListener('error', () => image.remove());
     image.src = cat.preview;
     frame.append(image);
+    if (animated && cat.blinkPreview) {
+      const blink = element('img', 'cat-preview__blink');
+      blink.alt = '';
+      blink.loading = 'lazy';
+      blink.decoding = 'async';
+      blink.addEventListener('error', () => blink.remove());
+      blink.src = cat.blinkPreview;
+      frame.append(blink);
+    }
   }
   return frame;
 }
@@ -143,7 +152,7 @@ export function createCatFeature({ onNavigate, onHome }) {
     button.className = 'cat-dock__button';
     button.title = selected?.name ?? 'Kedi profilin';
     button.setAttribute('aria-label', selected ? `Kedi profilini aç: ${selected.name}` : 'Kedi profilini aç');
-    button.append(preview(selected));
+    button.append(preview(selected, true));
     return button;
   }
 

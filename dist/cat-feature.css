@@ -298,6 +298,32 @@
   object-fit: contain;
   filter: drop-shadow(0 3px 3px #241b3433);
 }
+
+.cat-dock__button .cat-preview--alive {
+  transform-origin: 50% 83%;
+  animation: cat-dock-breathe 3.8s ease-in-out infinite;
+}
+
+.cat-dock__button .cat-preview__blink {
+  opacity: 0;
+  animation: cat-dock-blink 6.4s steps(1, end) infinite;
+}
+
+@keyframes cat-dock-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.012, .988); }
+}
+
+@keyframes cat-dock-blink {
+  0%, 43%, 46%, 49%, 51%, 100% { opacity: 0; }
+  44%, 45%, 50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-dock__button .cat-preview--alive,
+  .cat-dock__button .cat-preview__blink { animation: none; }
+}
+
 .cat-visually-hidden {
   position: absolute;
   inline-size: 1px;
