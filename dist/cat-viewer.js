@@ -38,8 +38,8 @@ function releaseModel(gltf) {
   for (const skeleton of skeletons) skeleton.dispose();
 }
 
-export function mountCatViewer(host, cat) {
-  const root = node('div', 'cat-viewport');
+export function mountCatViewer(host, cat, { compact = false } = {}) {
+  const root = node('div', compact ? 'cat-viewport cat-viewport--compact' : 'cat-viewport');
   const stage = node('div', 'cat-viewport__stage');
   const status = node('p', 'cat-viewport__status');
   status.setAttribute('role', 'status');
@@ -54,9 +54,9 @@ export function mountCatViewer(host, cat) {
   canvas.setAttribute('aria-label', cat.name + ' 3D modeli. Sol ve sağ oklarla döndürülebilir.');
   const preview = node('img', 'cat-viewport__preview');
   preview.alt = cat.name + ' önizlemesi';
-  preview.hidden = !cat.preview;
+  preview.hidden = compact || !cat.preview;
   preview.addEventListener('error', () => { preview.hidden = true; });
-  if (cat.preview) preview.src = cat.preview;
+  if (!compact && cat.preview) preview.src = cat.preview;
   stage.append(preview, canvas);
   root.append(stage, status, controls);
   host.replaceChildren(root);
@@ -123,7 +123,7 @@ export function mountCatViewer(host, cat) {
       return;
     }
     const animating = !motion.matches && Boolean(active || now < fadeUntil);
-    if (dirty || (animating && (!time || now - time >= 1000 / 30 - 1))) {
+    if (dirty || (animating && (!time || now - time >= 1000 / (compact ? 15 : 30) - 1))) {
       if (animating) mixer?.update(time ? Math.min((now - time) / 1000, 0.08) : 0);
       time = now;
       pivot.rotation.y = yaw;
@@ -302,7 +302,7 @@ export function mountCatViewer(host, cat) {
       const { THREE, GLTFLoader } = await import('./vendor/cat-three.js');
       if (signal.aborted) return;
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.5));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       const modelUrl = new URL(cat.model, window.location.href);
       const response = await fetch(modelUrl, { signal });
@@ -319,8 +319,8 @@ export function mountCatViewer(host, cat) {
       loaded = true;
       canvas.hidden = contextLost;
       if (!contextLost) preview.hidden = true;
-      controls.hidden = contextLost;
-      status.textContent = contextLost ? '3D görünüm şu anda kullanılamıyor.' : 'Kediyi sağa veya sola sürükleyebilirsin.';
+      controls.hidden = compact || contextLost;
+      status.textContent = contextLost ? '3D görünüm şu anda kullanılamıyor.' : compact ? '' : 'Kediyi sağa veya sola sürükleyebilirsin.';
       resize();
     } catch {
       if (signal.aborted) return;
@@ -383,8 +383,8 @@ export function mountCatViewer(host, cat) {
     if (!loaded) return;
     canvas.hidden = false;
     preview.hidden = true;
-    controls.hidden = false;
-    status.textContent = 'Kediyi sağa veya sola sürükleyebilirsin.';
+    controls.hidden = compact;
+    status.textContent = compact ? '' : 'Kediyi sağa veya sola sürükleyebilirsin.';
     resize();
   }, { signal });
   document.addEventListener('visibilitychange', stopWhenHidden, { signal });

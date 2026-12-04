@@ -14,8 +14,8 @@ function action(label, onClick, primary = false) {
   return button;
 }
 
-function preview(cat, animated = false) {
-  const frame = element('span', animated ? 'cat-preview cat-preview--alive' : 'cat-preview');
+function preview(cat) {
+  const frame = element('span', 'cat-preview');
   const placeholder = element('span', 'cat-preview__paw', '🐾');
   placeholder.setAttribute('aria-hidden', 'true');
   frame.append(placeholder);
@@ -28,15 +28,6 @@ function preview(cat, animated = false) {
     image.addEventListener('error', () => image.remove());
     image.src = cat.preview;
     frame.append(image);
-    if (animated && cat.blinkPreview) {
-      const blink = element('img', 'cat-preview__blink');
-      blink.alt = '';
-      blink.loading = 'lazy';
-      blink.decoding = 'async';
-      blink.addEventListener('error', () => blink.remove());
-      blink.src = cat.blinkPreview;
-      frame.append(blink);
-    }
   }
   return frame;
 }
@@ -62,7 +53,7 @@ export function createCatFeature({ onNavigate, onHome }) {
     viewer = undefined;
   }
 
-  async function displayModel(host, cat) {
+  async function displayModel(host, cat, compact = false) {
     const currentViewer = {};
     viewer = currentViewer;
     const pending = element('p', 'cat-viewport__status', 'Kedi görünümü hazırlanıyor…');
@@ -73,11 +64,11 @@ export function createCatFeature({ onNavigate, onHome }) {
       const { mountCatViewer } = await import('./cat-viewer.js');
       if (viewer !== currentViewer || !host.isConnected) return;
       host.replaceChildren();
-      currentViewer.dispose = mountCatViewer(host, cat);
+      currentViewer.dispose = mountCatViewer(host, cat, { compact });
     } catch {
       if (viewer !== currentViewer || !host.isConnected) return;
       pending.textContent = '3D görünüm yüklenemedi.';
-      host.replaceChildren(preview(cat), pending);
+      host.replaceChildren(pending);
     }
   }
 
@@ -152,7 +143,14 @@ export function createCatFeature({ onNavigate, onHome }) {
     button.className = 'cat-dock__button';
     button.title = selected?.name ?? 'Kedi profilin';
     button.setAttribute('aria-label', selected ? `Kedi profilini aç: ${selected.name}` : 'Kedi profilini aç');
-    button.append(preview(selected, true));
+    if (selected) {
+      const host = element('span', 'cat-dock__model');
+      host.setAttribute('aria-hidden', 'true');
+      button.append(host);
+      queueMicrotask(() => { if (host.isConnected) void displayModel(host, selected, true); });
+    } else {
+      button.append(element('span', 'cat-preview__paw', '🐾'));
+    }
     return button;
   }
 

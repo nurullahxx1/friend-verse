@@ -299,30 +299,19 @@
   filter: drop-shadow(0 3px 3px #241b3433);
 }
 
-.cat-dock__button .cat-preview--alive {
-  transform-origin: 50% 83%;
-  animation: cat-dock-breathe 2.8s ease-in-out infinite;
+.cat-dock__model, .cat-viewport--compact, .cat-viewport--compact .cat-viewport__stage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
-
-.cat-dock__button .cat-preview__blink {
-  opacity: 0;
-  animation: cat-dock-blink 3.8s steps(1, end) infinite;
+.cat-viewport--compact .cat-viewport__canvas { pointer-events: none; }
+.cat-viewport--compact .cat-viewport__status {
+  position: absolute;
+  margin: 0;
+  font-size: .6rem;
+  line-height: 1.15;
 }
-
-@keyframes cat-dock-breathe {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-3px) scale(1.045, 1.035); }
-}
-
-@keyframes cat-dock-blink {
-  0%, 43%, 49%, 100% { opacity: 0; }
-  44%, 48% { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cat-dock__button .cat-preview--alive,
-  .cat-dock__button .cat-preview__blink { animation: none; }
-}
+.cat-viewport--compact .cat-viewport__controls { display: none; }
 
 .cat-visually-hidden {
   position: absolute;
