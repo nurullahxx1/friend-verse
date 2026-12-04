@@ -3,15 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:cat-viewer": "esbuild scripts/cat-three-entry.js --bundle --format=esm --minify --legal-comments=eof --outfile=dist/vendor/cat-three.js",
     "test": "node --test"
   },
   "dependencies": {
     "pg": "^8.16.3"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
-    "esbuild": "^0.28.2",
-    "three": "^0.187.0"
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

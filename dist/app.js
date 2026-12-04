@@ -3,7 +3,6 @@ import { createDashboard } from './dashboard.js';
 import { mountAuthDialog } from './dialogs.js';
 import { createQuizEditor } from './quiz-editor.js';
 import { playerView, quizOwnerView, registerGuest, storeQuiz } from './quiz-play.js';
-import { createCatFeature } from './cat-feature.js';
 
 const app = document.querySelector('#app');
 const header = document.querySelector('#header-template').content.firstElementChild.cloneNode(true);
@@ -12,16 +11,11 @@ const sessionControls = header.querySelector('.session-controls');
 const tagline = header.querySelector('.site-tagline');
 const logoutButton = header.querySelector('.logout-button');
 let guestQueue = Promise.resolve();
-let catFeature;
 
 document.documentElement.lang = appConfig.locale;
 document.title = appConfig.name;
 header.querySelector('[data-app-name]').textContent = appConfig.name;
 app.append(header, landing);
-const catDock = document.createElement('div');
-catDock.className = 'cat-dock';
-catDock.hidden = true;
-app.append(catDock);
 
 const heroImage = landing.querySelector('.hero-art img');
 heroImage.addEventListener('error', () => {
@@ -42,15 +36,11 @@ const authDialog = mountAuthDialog((displayName) => {
   const registration = connectGuest().catch(() => {
     guestStatus.textContent = 'Misafir kaydı şu anda sunucuya yazılamadı. Sorularını hazırlayabilirsin. Testi kaydederken yeniden deneyeceğiz.';
   });
-  const cats = createCatFeature({ onNavigate: showPage, onHome: home });
-  catFeature = cats;
-  function home() {
-    showPage(dashboard, cats.dockButton());
-  }
+  const home = () => showPage(dashboard);
   function openEditor() {
     editor ??= createQuizEditor(() => {
-      home();
-      dashboard.querySelector('.game-card__create').focus({ preventScroll: true });
+      editor.replaceWith(dashboard);
+      showAtTop(dashboard.querySelector('.game-card__create'));
     }, async (questions, requestId) => {
       const current = editor;
       await registration;
@@ -62,16 +52,17 @@ const authDialog = mountAuthDialog((displayName) => {
       if (current.isConnected) showPage(quizOwnerView(home, quiz));
       editor = null;
     });
-    showPage(editor, cats.dockButton(openEditor, 'Soruya dön'));
+    showPage(editor);
   }
   const dashboard = createDashboard(displayName, openEditor, async () => {
     await registration;
     if (dashboard.isConnected) showPage(quizOwnerView(home));
   });
   dashboard.querySelector('.dashboard-welcome').after(guestStatus);
+  landing.replaceWith(dashboard);
   tagline.hidden = true;
   sessionControls.hidden = false;
-  home();
+  showAtTop(dashboard.querySelector('h1'));
   if (new URLSearchParams(location.search).get('create') === '1') {
     history.replaceState(null, '', '/');
     openEditor();
@@ -89,10 +80,6 @@ if (location.pathname.startsWith('/test/')) {
 }
 
 logoutButton.addEventListener('click', () => {
-  catFeature?.deactivate();
-  catFeature = undefined;
-  catDock.replaceChildren();
-  catDock.hidden = true;
   app.querySelector('#main').replaceWith(landing);
   sessionControls.hidden = true;
   tagline.hidden = false;
@@ -104,10 +91,7 @@ function showAtTop(heading) {
   heading.focus({ preventScroll: true });
 }
 
-function showPage(page, companion = null) {
-  catFeature?.deactivate();
-  catDock.replaceChildren(...(companion ? [companion] : []));
-  catDock.hidden = !companion;
+function showPage(page) {
   app.querySelector('#main').replaceWith(page);
   showAtTop(page.querySelector('h1:not([hidden] h1)'));
 }
