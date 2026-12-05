@@ -1,6 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {play} from '../api/room.js';
+import handler,{play} from '../api/room.js';
+test('rejects foreign origins, invalid payloads and excessive room creation',async()=>{
+ const secret=crypto.randomUUID();
+ async function status(headers={},body={op:'create',secret}){
+  const res={setHeader(){},status(n){this.code=n;return this},json(){}};
+  await handler({method:'POST',headers:{host:'example.org',origin:'https://example.org','content-type':'application/json',...headers},body},res);
+  return res.code;
+ }
+ assert.equal(await status({origin:'https://other.example'}),403);
+ assert.equal(await status({'content-type':'application/jsonp'}),415);
+ assert.equal(await status({'content-length':'70000'}),413);
+ assert.equal(await status({}, {op:'state',secret:[secret]}),400);
+ assert.equal(await status({}, {op:'unknown',secret}),400);
+ let blocked=false;
+ for(let i=0;i<22&&!blocked;i++)blocked=await status()===429;
+ assert.ok(blocked);
+});
 test('50 seats, private scoring, group voting and daily reveal',async()=>{
  const store=new Map();
  const cache={get:k=>structuredClone(store.get(k)),set:(k,v)=>store.set(k,structuredClone(v))};
@@ -12,6 +28,8 @@ test('50 seats, private scoring, group voting and daily reveal',async()=>{
   await Promise.all(users.slice(1,50).map((_,i)=>run(i+1,'join')));
   await assert.rejects(run(50,'join'));
   await assert.rejects(run(1,'start'));
+  await assert.rejects(run(1,'close'));
+  await assert.rejects(run(50,'state'));
   assert.equal((await run(0,'start')).roster.length,50);
   if(game==='quiz'){
    for(let index=0;index<5;index++){

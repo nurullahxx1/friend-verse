@@ -6,7 +6,22 @@ const daily = ['Yarın nerede uyanmak isterdin?', 'Bugünün bir şarkısı olsa
 const group = ['Kim daha çok sürpriz yapar?', 'Kim daha çok yeni yerler keşfeder?', 'Kim daha çok şarkı mırıldanır?', 'Kim daha çok fotoğraf çeker?', 'Kim daha çok grubu güldürür?', 'Kim daha çok yeni tatlar dener?', 'Kim daha çok hayal kurar?', 'Kim daha çok plan yapar?'];
 class Rule extends Error {}
 function check(ok, msg='Bilgileri kontrol et.', reason) { if (!ok) throw Object.assign(new Rule(msg),{reason}); }
-const valid=(s,n)=>typeof s==='string' && s.trim() && s.length<=n;
+const valid=(s,n)=>typeof s==='string' && s.trim() && s.length<=n && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/u.test(s);
+const operations=new Set(['create','join','state','start','next','close','begin','answer']);
+const secretPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+// Bounded per-instance limits. Shared networks need room for 50 active players.
+const buckets=new Map();
+const salt=randomBytes(32);
+let minute;
+function allowed(key,limit){
+  const now=Math.floor(Date.now()/60000);
+  if(now!==minute){buckets.clear();minute=now}
+  const digest=createHash('sha256').update(salt).update(key).digest('hex');
+  const count=buckets.get(digest)||0;
+  if(count>=limit||(!count&&buckets.size>=20000))return false;
+  buckets.set(digest,count+1);
+  return true;
+}
 const queues=new Map();
 // Share short-lived roster reads across polls, never authorization or writes.
 const reads=new Map();
@@ -24,7 +39,7 @@ async function serial(key,fn){
   try{return await task}finally{if(queues.get(key)===task)queues.delete(key)}
 }
 export async function play(cache,b,receivedAt=Date.now()){
-  check(/^[a-f0-9-]{36}$/.test(b.secret));
+  check(operations.has(b?.op)&&typeof b.secret==='string'&&secretPattern.test(b.secret));
   const id=createHash('sha256').update(b.secret).digest('hex');
   const {op}=b;
   const code=op==='create'?randomBytes(6).toString('hex').toUpperCase():b.code;
@@ -44,7 +59,9 @@ export async function play(cache,b,receivedAt=Date.now()){
       let questions;
       if(game==='quiz'){
         check(Array.isArray(b.questions)&&[5,10,15,20].includes(b.questions.length));
-        questions=b.questions.map(({text,options,correct})=>{
+        questions=b.questions.map(item=>{
+          check(item&&typeof item==='object');
+          const {text,options,correct}=item;
           check(valid(text,180)&&Array.isArray(options)&&options.length===4&&options.every(o=>valid(o,80))&&Number.isInteger(correct)&&correct>=0&&correct<4);
           return {text,options,correct};
         });
@@ -62,6 +79,8 @@ export async function play(cache,b,receivedAt=Date.now()){
     check(room&&room.until>Date.now(),'Oda bulunamadı veya süresi doldu.','missing');
     const {owner,game,live,questions,capacity,seconds}=room;
     const host=id===owner;
+    if(['start','close','next'].includes(op))check(host,'Bu işlem kullanılamıyor.');
+    if(!host&&op!=='join')check(await cache.get(user(id)),'Katılım doğrulanamadı.','seat');
     const shared=['state','begin','answer'].includes(op);
     const seats=room.seats||[owner,...await Promise.all(Array.from({length:capacity-1},(_,i)=>shared?recent(cache,slot(i+1)):cache.get(slot(i+1))))];
     let seat=seats.indexOf(id);
@@ -150,9 +169,26 @@ export async function play(cache,b,receivedAt=Date.now()){
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store');
-  if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return res.status(405).end();
+  const h=req.headers;
+  const reject=(status,error)=>res.status(status).json({error});
+  if(req.method!=='POST')return reject(405,'Geçersiz işlem.');
+  const local=!process.env.VERCEL&&/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h.host);
+  if(!h.host||h.origin!==(local?'http://':'https://')+h.host||
+    (h['sec-fetch-site']&&h['sec-fetch-site']!=='same-origin'))return reject(403,'İstek kaynağı kabul edilmedi.');
+  if(!/^application\/json(?:\s*;|$)/i.test(h['content-type']||''))return reject(415,'Geçersiz biçim.');
+  if(Number(h['content-length'])>65536)return reject(413,'İstek çok büyük.');
   try{
-    check(req.body&&JSON.stringify(req.body).length<30000);
+    const ip=process.env.VERCEL?h['x-forwarded-for']?.split(',')[0]:req.socket?.remoteAddress;
+    const limited=()=>{
+      res.setHeader('Retry-After','60');
+      return reject(429,'Çok fazla istek. Bir dakika sonra yeniden dene.');
+    };
+    if(!allowed('ip:'+ip,3000))return limited();
+    check(req.body&&operations.has(req.body.op)&&typeof req.body.secret==='string'&&secretPattern.test(req.body.secret));
+    if(Buffer.byteLength(JSON.stringify(req.body))>65536)return reject(413,'İstek çok büyük.');
+    if(!allowed('session:'+req.body.secret,120)||
+      (req.body.op==='create'&&(!allowed('create:'+ip,60)||!allowed('create-session:'+req.body.secret,10)))||
+      (req.body.op==='join'&&!allowed('join:'+ip,600)))return limited();
     const receivedAt=Date.now();
     let result;
     for(let attempt=0;;attempt++){
