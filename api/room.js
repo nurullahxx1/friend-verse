@@ -99,7 +99,7 @@ export async function play(cache,b){
       if(op==='start'){
         check(!room.started&&people.filter(Boolean).length>=2,'Başlamak için en az iki kişi gerekli.');
         room.started=true;
-        if(game==='group')room.seats=seats;
+        if(game==='group'||people.filter(Boolean).length===capacity)room.seats=seats;
       }
       if(op==='next'){
         check(game==='group'&&live&&room.started&&b.round===room.round&&room.round<count);
@@ -125,7 +125,10 @@ export async function play(cache,b){
         me.answers[current]=a;
       }
       await put(user(id),me);
-      check(JSON.stringify(await cache.get(user(id)))===JSON.stringify(me),'Kayıt doğrulanamadı. Güncelle ve yeniden dene.');
+      for(let attempt=0; JSON.stringify(await cache.get(user(id)))!==JSON.stringify(me); attempt++){
+        check(attempt<4,'Kayıt doğrulanamadı. Güncelle ve yeniden dene.','temporary');
+        await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+      }
     }
     const done=me.answers.length;
     const roster=people.flatMap((p,i)=>p?[{seat:i,name:p.name,done:p.answers.length,
