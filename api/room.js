@@ -94,16 +94,25 @@ export async function play(cache,b,receivedAt=Date.now()){
       }
       if(seat>0&&await cache.get(slot(seat))!==id)seat=-1;
     }
+    const duplicates=new Map();
+    seats.forEach((value,i)=>{
+      if(value&&seats.indexOf(value)<i){
+        duplicates.set(i,value);
+        seats[i]=null;
+      }
+    });
     if(op==='join'&&seat<0){
       check(!room.seats&&!room.closed,'Bu oda yeni katılıma kapalı.');
       check(valid(b.name,30));
       const free=seats.map((v,i)=>v?-1:i).filter(i=>i>0);
-      check(free.length,'Oda dolu.');
+      check(free.length,'Oda dolu.','full');
       // Stable probe order also gives repeated requests from one player the same preference.
       const first=parseInt(id.slice(0,8),16)%(capacity-1)+1;
       seat=free.find(i=>i>=first)??free[0];
       if(!await cache.get(user(id)))await put(user(id),{name:b.name,answers:[]});
-      check(!await cache.get(slot(seat)),'Yer ayrılıyor.','seat');
+      const occupant=await cache.get(slot(seat));
+      check(!occupant||(duplicates.get(seat)===occupant&&
+        await cache.get(slot(seats.indexOf(occupant)))===occupant),'Yer ayrılıyor.','seat');
       await put(slot(seat),id);
       check(await cache.get(slot(seat))===id,'Yer ayrılıyor.','seat');
       return {code};

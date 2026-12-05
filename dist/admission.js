@@ -5,6 +5,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function enterRoom(api, code, active = () => true) {
   const deadline = Date.now() + 90000;
   let claim = true;
+  let full=0;
   await wait(Math.random()*1800);
   for (let attempt = 0; active(); attempt++) {
     try {
@@ -21,7 +22,7 @@ export async function enterRoom(api, code, active = () => true) {
       if(first.seat!==confirmed.seat)throw Object.assign(Error(),{reason:'seat'});
       return confirmed;
     } catch (e) {
-      if (e.reason === 'seat') claim = true;
+      if (e.reason === 'seat'||(e.reason==='full'&&++full<=3)) claim = true;
       else if (e.reason !== 'temporary' && !(e.reason === 'missing' && attempt < 2)) throw e;
       if (Date.now() >= deadline) throw Error('Odaya bağlantı kurulamadı.');
       await wait(400 + Math.random() * Math.min(4500, 1000 * (attempt + 1)));
