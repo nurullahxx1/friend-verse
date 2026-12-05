@@ -1,0 +1,143 @@
+import { getCache } from '@vercel/functions';
+import { randomBytes, createHash, randomInt } from 'node:crypto';
+
+const daily = ['Yarın nerede uyanmak isterdin?', 'Bugünün bir şarkısı olsa hangisi olurdu?', 'Birlikte öğrenmek istediğin şey ne?', 'Seni son zamanlarda ne güldürdü?', 'Bir günlüğüne hangi yeteneği isterdin?', 'Hangi anını yeniden yaşamak isterdin?', 'Küçükken en sevdiğin oyun neydi?', 'Birlikte hangi yemeği yapalım?', 'Sana iyi gelen küçük bir şey ne?', 'Hayalindeki hafta sonu nasıl geçer?'];
+const group = ['Kim daha çok sürpriz yapar?', 'Kim daha çok yeni yerler keşfeder?', 'Kim daha çok şarkı mırıldanır?', 'Kim daha çok fotoğraf çeker?', 'Kim daha çok grubu güldürür?', 'Kim daha çok yeni tatlar dener?', 'Kim daha çok hayal kurar?', 'Kim daha çok plan yapar?'];
+class Rule extends Error {}
+function check(ok, msg='Bilgileri kontrol et.') { if (!ok) throw new Rule(msg); }
+const valid=(s,n)=>typeof s==='string' && s.trim() && s.length<=n;
+const queues=new Map();
+// Share short-lived roster reads across polls, never authorization or writes.
+const reads=new Map();
+function recent(cache,key){
+  const hit=reads.get(key);
+  if(hit && hit.until>Date.now())return hit.value;
+  if(reads.size>=2000)reads.clear();
+  const value=cache.get(key);
+  reads.set(key,{value,until:Date.now()+2500});
+  return value;
+}
+async function serial(key,fn){
+  const task=(queues.get(key)||Promise.resolve()).catch(()=>{}).then(fn);
+  queues.set(key,task);
+  try{return await task}finally{if(queues.get(key)===task)queues.delete(key)}
+}
+export async function play(cache,b){
+  check(/^[a-f0-9-]{36}$/.test(b.secret));
+  const id=createHash('sha256').update(b.secret).digest('hex');
+  const {op}=b;
+  const code=op==='create'?randomBytes(6).toString('hex').toUpperCase():b.code;
+  check(typeof code==='string'&&/^[A-F0-9]{12}$/.test(code),'12 karakterli oda kodunu kontrol et.');
+  const key='rooms1-'+code;
+  const slot=i=>key+'-seat-'+i;
+  const user=i=>key+'-player-'+i;
+  return serial(key+(op==='join'||op==='start'?'roster':id),async()=>{
+    let room=await cache.get(key);
+    const put=async(k,v)=>{
+      await cache.set(k,v,{ttl:Math.max(1,Math.ceil((room.until-Date.now())/1000))});
+      reads.delete(k);
+    };
+    if(op==='create'){
+      const {game,capacity,live,seconds}=b;
+      check(!room&&['quiz','daily','group'].includes(game)&&Number.isInteger(capacity)&&capacity>=2&&capacity<=50&&typeof live==='boolean'&&[0,15,30,60].includes(seconds)&&valid(b.name,30));
+      let questions;
+      if(game==='quiz'){
+        check(Array.isArray(b.questions)&&[5,10,15,20].includes(b.questions.length));
+        questions=b.questions.map(({text,options,correct})=>{
+          check(valid(text,180)&&Array.isArray(options)&&options.length===4&&options.every(o=>valid(o,80))&&Number.isInteger(correct)&&correct>=0&&correct<4);
+          return {text,options,correct};
+        });
+      }else if(game==='daily') questions=[{text:daily[Math.floor((Date.now()+10800000)/86400000)%daily.length]}];
+      else {
+        const pool=[...group];
+        questions=Array.from({length:5},()=>({text:pool.splice(randomInt(pool.length),1)[0]}));
+      }
+      room={game,capacity,seconds:game==='quiz'?seconds:0,live,questions,owner:id,until:Date.now()+86400000,started:!live&&game!=='group',round:0};
+      await put(user(id),{name:b.name,answers:[]});
+      await put(key,room);
+      check((await cache.get(key))?.owner===id,'Oda açılamadı. Yeniden dene.');
+      return {code};
+    }
+    check(room&&room.until>Date.now(),'Oda bulunamadı veya süresi doldu.');
+    const {owner,game,live,questions,capacity,seconds}=room;
+    const host=id===owner;
+    const seats=room.seats||[owner,...await Promise.all(Array.from({length:capacity-1},(_,i)=>cache.get(slot(i+1))))];
+    let seat=seats.indexOf(id);
+    if(op==='join'&&seat<0){
+      check(!room.seats&&!room.closed,'Bu oda yeni katılıma kapalı.');
+      check(valid(b.name,30));
+      const free=seats.map((v,i)=>v?-1:i).filter(i=>i>0);
+      check(free.length,'Oda dolu.');
+      seat=free[randomInt(free.length)];
+      if(!await cache.get(user(id)))await put(user(id),{name:b.name,answers:[]});
+      check(!await cache.get(slot(seat)),'Aynı anda başka biri katıldı. Yeniden dene.');
+      await put(slot(seat),id);
+      check(await cache.get(slot(seat))===id,'Yeniden katılmayı dene.');
+      return {code};
+    }
+    check(seat>=0,'Katılım doğrulanamadı. Kodla yeniden katıl.');
+    const people=await Promise.all(seats.map(v=>!v?null:op==='state'&&v!==id?recent(cache,user(v)):cache.get(user(v))));
+    const me=people[seat];
+    check(me&&people[0],'Oturum verileri artık erişilebilir değil.');
+    const count=questions.length;
+    const index=me.answers.length;
+    const player=game!=='quiz'||!host;
+    if(['start','close','next'].includes(op)){
+      check(host&&!room.closed,'Bu işlem kullanılamıyor.');
+      if(op==='start'){
+        check(!room.started&&people.filter(Boolean).length>=2,'Başlamak için en az iki kişi gerekli.');
+        room.started=true;
+        if(game==='group')room.seats=seats;
+      }
+      if(op==='next'){
+        check(game==='group'&&live&&room.started&&b.round===room.round&&room.round<count);
+        room.round++;
+      }
+      if(op==='close')room.closed=true;
+      await put(key,room);
+    }
+    const current=game==='group'&&live?room.round:index;
+    if(op==='begin'||op==='answer'){
+      check(player&&room.started&&!room.closed&&current<count&&b.index===current&&index<=current,'Tur değişti. Odayı güncelle.');
+      if(op==='begin'){
+        check(game==='quiz');
+        me.startedAt??=Date.now();
+      }else{
+        let a=b.answer;
+        if(game==='quiz'){
+          check(me.startedAt&&Number.isInteger(a)&&a>=-1&&a<4);
+          if(seconds&&Date.now()>me.startedAt+seconds*1000)a=-1;
+          me.startedAt=null;
+        }else if(game==='group')check(Number.isInteger(a)&&people[a]);
+        else check(valid(a,240),'Lütfen kısa bir cevap yaz.');
+        me.answers[current]=a;
+      }
+      await put(user(id),me);
+    }
+    const done=me.answers.length;
+    const roster=people.flatMap((p,i)=>p?[{seat:i,name:p.name,done:p.answers.length,
+      score:game==='quiz'&&i!==0&&p.answers.length===count?p.answers.filter((a,j)=>a===questions[j].correct).length:null,
+      reply:game==='daily'&&done?p.answers[0]:undefined}]:[]);
+    const results=game==='group'?questions.map((q,j)=>{
+      if(!room.closed&&!(live&&room.round>j)&&!roster.every(p=>p.done>j))return null;
+      return {text:q.text,votes:roster.map(p=>people.filter(v=>v?.answers[j]===p.seat).length)};
+    }):[];
+    const q=questions[game==='group'&&live?room.round:done];
+    const previous=questions[done-1];
+    return {code,seat,host,game,capacity,live,seconds,count,done,roster,results,round:room.round,started:room.started,closed:!!room.closed,
+      question:room.started&&player&&q&&(game!=='quiz'||me.startedAt)?{text:q.text,options:q.options}:null,
+      remaining:me.startedAt&&seconds?Math.max(0,me.startedAt+seconds*1000-Date.now()):null,
+      feedback:game==='quiz'&&previous?{right:previous.correct===me.answers[done-1],answer:previous.options[previous.correct]}:null};
+  });
+}
+
+export default async function handler(req,res){
+  res.setHeader('Cache-Control','private, no-store');
+  if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return res.status(405).end();
+  try{
+    check(req.body&&JSON.stringify(req.body).length<30000);
+    res.json(await play(getCache(),req.body));
+  }catch(e){
+    res.status(e instanceof Rule?400:503).json({error:e instanceof Rule?e.message:'Odaya ulaşamadık. Yeniden dene.'});
+  }
+}

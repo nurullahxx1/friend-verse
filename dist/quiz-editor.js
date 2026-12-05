@@ -51,9 +51,9 @@ export function createQuizEditor(onBack, onSave) {
     <section class="quiz-panel" data-complete hidden>
       <span class="quiz-emblem" aria-hidden="true">✓</span>
       <h1 tabindex="-1">Harika! Sorularını hazırladın. 🎉</h1>
-      <p>Testi kaydet ve arkadaşların için bir paylaşım bağlantısı oluştur.</p>
+      <p>Süreyi ve kişi sınırını seçerek geçici bir oda aç.</p>
       <p class="quiz-error" role="alert" data-save-error></p>
-      <button class="quiz-button" type="button" data-save>Testi kaydet</button>
+      <button class="quiz-button" type="button" data-save>Oda ayarları</button>
       <button class="quiz-button quiz-button--light" type="button" data-resume>Soruları düzenle</button>
     </section>
     <p class="quiz-note">Ana ekrana dönüp taslağına devam edebilirsin. Sayfayı yenilersen, tarayıcı sekmesini kapatırsan veya çıkış yaparsan taslağın silinir.</p>
@@ -168,7 +168,7 @@ export function createQuizEditor(onBack, onSave) {
   saveButton.addEventListener('click', async () => {
     saveButton.disabled = true;
     find('[data-resume]').disabled = true;
-    saveButton.textContent = 'Kaydediliyor…';
+    saveButton.textContent = 'Açılıyor…';
     const status = find('[data-save-error]');
     status.textContent = '';
     try {
@@ -179,7 +179,7 @@ export function createQuizEditor(onBack, onSave) {
     } finally {
       saveButton.disabled = false;
       find('[data-resume]').disabled = false;
-      saveButton.textContent = 'Testi kaydet';
+      saveButton.textContent = 'Oda ayarları';
     }
   });
   find('[data-back]').addEventListener('click', () => {
