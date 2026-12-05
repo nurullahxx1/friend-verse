@@ -5,7 +5,7 @@ process.env.RUNTIME_CACHE_TIMEOUT ??= '4000';
 const daily = ['Yarın nerede uyanmak isterdin?', 'Bugünün bir şarkısı olsa hangisi olurdu?', 'Birlikte öğrenmek istediğin şey ne?', 'Seni son zamanlarda ne güldürdü?', 'Bir günlüğüne hangi yeteneği isterdin?', 'Hangi anını yeniden yaşamak isterdin?', 'Küçükken en sevdiğin oyun neydi?', 'Birlikte hangi yemeği yapalım?', 'Sana iyi gelen küçük bir şey ne?', 'Hayalindeki hafta sonu nasıl geçer?'];
 const group = ['Kim daha çok sürpriz yapar?', 'Kim daha çok yeni yerler keşfeder?', 'Kim daha çok şarkı mırıldanır?', 'Kim daha çok fotoğraf çeker?', 'Kim daha çok grubu güldürür?', 'Kim daha çok yeni tatlar dener?', 'Kim daha çok hayal kurar?', 'Kim daha çok plan yapar?'];
 class Rule extends Error {}
-function check(ok, msg='Bilgileri kontrol et.') { if (!ok) throw new Rule(msg); }
+function check(ok, msg='Bilgileri kontrol et.', reason) { if (!ok) throw Object.assign(new Rule(msg),{reason}); }
 const valid=(s,n)=>typeof s==='string' && s.trim() && s.length<=n;
 const queues=new Map();
 // Share short-lived roster reads across polls, never authorization or writes.
@@ -59,7 +59,7 @@ export async function play(cache,b){
       check((await cache.get(key))?.owner===id,'Oda açılamadı. Yeniden dene.');
       return {code};
     }
-    check(room&&room.until>Date.now(),'Oda bulunamadı veya süresi doldu.');
+    check(room&&room.until>Date.now(),'Oda bulunamadı veya süresi doldu.','missing');
     const {owner,game,live,questions,capacity,seconds}=room;
     const host=id===owner;
     const shared=['state','begin','answer'].includes(op);
@@ -78,17 +78,19 @@ export async function play(cache,b){
       check(valid(b.name,30));
       const free=seats.map((v,i)=>v?-1:i).filter(i=>i>0);
       check(free.length,'Oda dolu.');
-      seat=free[randomInt(free.length)];
+      // Stable probe order also gives repeated requests from one player the same preference.
+      const first=parseInt(id.slice(0,8),16)%(capacity-1)+1;
+      seat=free.find(i=>i>=first)??free[0];
       if(!await cache.get(user(id)))await put(user(id),{name:b.name,answers:[]});
-      check(!await cache.get(slot(seat)),'Aynı anda başka biri katıldı. Yeniden dene.');
+      check(!await cache.get(slot(seat)),'Yer ayrılıyor.','seat');
       await put(slot(seat),id);
-      check(await cache.get(slot(seat))===id,'Yeniden katılmayı dene.');
+      check(await cache.get(slot(seat))===id,'Yer ayrılıyor.','seat');
       return {code};
     }
-    check(seat>=0,'Katılım doğrulanamadı. Kodla yeniden katıl.');
+    check(seat>=0,'Katılım doğrulanamadı.','seat');
     const people=await Promise.all(seats.map(v=>!v?null:shared&&v!==id?recent(cache,user(v)):cache.get(user(v))));
     const me=people[seat];
-    check(me&&people[0],'Oturum verileri artık erişilebilir değil.');
+    check(me&&people[0],'Oturum verilerine ulaşılamadı.','temporary');
     const count=questions.length;
     const index=me.answers.length;
     const player=game!=='quiz'||!host;
@@ -167,6 +169,6 @@ export default async function handler(req,res){
     }
     res.json(result);
   }catch(e){
-    res.status(e instanceof Rule?400:503).json({error:e instanceof Rule?e.message:'Odaya ulaşamadık. Yeniden dene.'});
+    res.status(e instanceof Rule?400:503).json({reason:e instanceof Rule?e.reason:'temporary',error:e instanceof Rule?e.message:'Odaya ulaşamadık. Yeniden dene.'});
   }
 }

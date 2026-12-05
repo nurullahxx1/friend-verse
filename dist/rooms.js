@@ -1,4 +1,5 @@
 import { createQuizEditor } from './quiz-editor.js';
+import { enterRoom } from './admission.js';
 const games={
  quiz:['Beni ne kadar tanıyorsun?','Kendin hakkında bir test hazırla. Bakalım seni en iyi kim tanıyor?','?','5–20 soru'],
  group:['Kim daha çok?','Grubundan birine gizlice oy ver. Her turda grubun enlerini keşfet.','♡','5 tur'],
@@ -29,8 +30,8 @@ export function rooms(name,show){
      response=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),
        body:JSON.stringify({...data,op,secret:saved.secret,name:name||'Misafir'})});
      result=await response.json();
-   }catch{throw Error('Bağlantıyı kontrol edip yeniden dene.')}
-   if(!response.ok)throw Error(result.error||'Odaya ulaşılamadı.');
+   }catch{throw Object.assign(Error('Bağlantıyı kontrol et.'),{reason:'temporary'})}
+   if(!response.ok)throw Object.assign(Error(result.error||'Odaya ulaşılamadı.'),{reason:result.reason});
    return result;
  }
  function page(title,back=home){
@@ -65,13 +66,13 @@ export function rooms(name,show){
    add(m,'p',privacy,'fine');add(m,'p',note,'fine');
    const error=add(m,'p','','error');error.setAttribute('role','alert');
    const b=button(m,label,async()=>{
-     b.disabled=true;
+     b.disabled=true;b.textContent=label==='Katıl'?'Yer ayrılıyor…':'Oda açılıyor…';
      try{
        const {code}=await run();
        if(!active)return;
        remember(code);
        if(m.isConnected){history.replaceState(null,'','/');room(code)}
-     }catch(e){error.textContent=e.message}finally{b.disabled=false}
+     }catch(e){error.textContent=e.message}finally{b.disabled=false;b.textContent=label}
    });
  }
  function field(m,title,tag){return add(add(m,'label',title),tag)}
@@ -80,15 +81,7 @@ export function rooms(name,show){
    const input=field(m,'Oda kodu','input');input.value=code;input.maxLength=16;
    form(m,'Katıl',async()=>{
      const code=input.value.trim().toUpperCase();
-     for(let attempt=0;;attempt++){
-       try{
-         await api('join',{code});
-         return await api('state',{code});
-       }catch(e){
-         if(attempt>=5||!m.isConnected||!/yeniden|doğrulanamadı/i.test(e.message))throw e;
-         await new Promise(resolve=>setTimeout(resolve,500+Math.random()*1800));
-       }
-     }
+     return enterRoom(api,code,()=>m.isConnected);
    });
  }
  function setup(game){
@@ -131,7 +124,12 @@ export function rooms(name,show){
      busy=true;clearTimeout(timer);refresh.disabled=true;
      if(op!=='state')area.inert=true;
      try{
-       const s=await api(op,{code,...data});
+       const s=await api(op,{code,...data}).catch(async e=>{
+         if(e.reason!=='seat'||!m.isConnected)throw e;
+         msg.textContent='Odaya yeniden bağlanılıyor…';
+         const state=await enterRoom(api,code,()=>m.isConnected);
+         return op==='state'?state:api(op,{code,...data});
+       });
        if(!m.isConnected)return;
        msg.textContent='';draw(s);
        if(!s.closed && !(s.game==='quiz'&&s.question))timer=setTimeout(poll,s.live?5000:18000);
