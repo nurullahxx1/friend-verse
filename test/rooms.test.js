@@ -22,6 +22,10 @@ test('50 seats, private scoring, group voting and daily reveal',async()=>{
   }else if(game==='group'){
     await run(1,'answer',{index:0,answer:0});
     assert.equal((await run(0,'next',{round:0})).results[0].votes[0],1);
+    const late=await run(2,'answer',{index:1,answer:0});
+    assert.equal(late.roster.find(p=>p.seat===late.seat).votesCast,1);
+    assert.equal(late.results[1],null);
+    await assert.rejects(run(2,'answer',{index:1,answer:0}));
   }else{
     await run(0,'answer',{index:0,answer:'A'});
     assert.equal((await run(1,'state')).roster[0].reply,undefined);

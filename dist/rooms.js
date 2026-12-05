@@ -117,11 +117,16 @@ export function rooms(name,show){
    const area=add(m,'section','','turn');
    const board=add(m,'section','','board');
    const refresh=button(m,'Güncelle',()=>send(),true);
-   let busy=false,signature='',answerText='';
+   let busy=false,signature='',answerText='',pending,failures=0;
    async function send(op='state',data={}){
      if(!m.isConnected)return;
-     if(busy){msg.textContent='Oda güncelleniyor. Birazdan tekrar dene.';return}
-     busy=true;clearTimeout(timer);refresh.disabled=true;
+     if(busy){
+       if(busy==='state'&&op!=='state'&&!pending){
+         pending=()=>send(op,data);area.inert=true;
+       }
+       return;
+     }
+     busy=op;clearTimeout(timer);refresh.disabled=true;
      if(op!=='state')area.inert=true;
      try{
        const s=await api(op,{code,...data}).catch(async e=>{
@@ -131,10 +136,19 @@ export function rooms(name,show){
          return op==='state'?state:api(op,{code,...data});
        });
        if(!m.isConnected)return;
-       msg.textContent='';draw(s);
+       failures=0;msg.textContent='';draw(s);
        if(!s.closed && !(s.game==='quiz'&&s.question))timer=setTimeout(poll,s.live?5000:18000);
-     }catch(e){msg.textContent=e.message+' Güncelle veya yeniden dene.'}
-     finally{busy=false;refresh.disabled=false;area.inert=false}
+     }catch(e){
+       if(!m.isConnected)return;
+       msg.textContent=e.message;
+       if(e.reason==='temporary'||op!=='state'){
+         msg.textContent+=' Oda durumu yeniden kontrol ediliyor.';
+         timer=setTimeout(poll,Math.min(30000,2000*2**failures++));
+       }
+     }finally{
+       busy=false;refresh.disabled=false;area.inert=false;
+       const next=pending;pending=null;next?.();
+     }
    }
    function poll(){if(document.hidden)timer=setTimeout(poll,5000);else send()}
    function draw(s){
@@ -151,7 +165,7 @@ export function rooms(name,show){
      for(const p of [...roster].sort((a,b)=>(b.score??-1)-(a.score??-1))){
        const row=add(board,'div','','person');
        add(row,'strong',label(p)+(p.seat===0?' · Kurucu':''));
-       add(row,'span',p.reply??(p.score!=null?p.score+' / '+count+' doğru · %'+Math.round(p.score/count*100):p.done===count?'Tamamladı':''));
+       add(row,'span',game==='group'?p.votesCast+' / '+count+' oy':p.reply??(p.score!=null?p.score+' / '+count+' doğru · %'+Math.round(p.score/count*100):p.done===count?'Tamamladı':''));
      }
      const sig=JSON.stringify([started,closed,round,done,question,game==='group'?roster.map(p=>p.done):null]);
      if(signature===sig)return;
@@ -164,8 +178,8 @@ export function rooms(name,show){
      else{
        const index=game==='group'&&live?round:done;
        const answer=a=>send('answer',{index,answer:a});
-       if(s.feedback&&!question)add(area,'p',(s.feedback.right?'✓ Doğru! ':'Doğru cevap: ')+s.feedback.answer,'feedback');
-       if(index>=count)add(area,'h2','Tamamladın! 🎉');
+       if(s.feedback&&!question)add(area,'p',(s.feedback.expired?'Süre doldu. ':'')+(s.feedback.right?'✓ Doğru! ':'Doğru cevap: ')+s.feedback.answer,'feedback');
+       if(index>=count)add(area,'h2',game==='group'&&live?'Turlar bitti 🎉':'Tamamladın! 🎉');
        else if(game==='quiz'&&!question){
          add(area,'p',s.seconds?'Soruyu açınca '+s.seconds+' saniyen var.':'Süre sınırı yok.');
          button(area,done?'Sonraki soru':'Testi başlat',()=>send('begin',{index}));

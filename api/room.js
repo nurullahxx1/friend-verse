@@ -23,7 +23,7 @@ async function serial(key,fn){
   queues.set(key,task);
   try{return await task}finally{if(queues.get(key)===task)queues.delete(key)}
 }
-export async function play(cache,b){
+export async function play(cache,b,receivedAt=Date.now()){
   check(/^[a-f0-9-]{36}$/.test(b.secret));
   const id=createHash('sha256').update(b.secret).digest('hex');
   const {op}=b;
@@ -118,7 +118,7 @@ export async function play(cache,b){
         let a=b.answer;
         if(game==='quiz'){
           check(me.startedAt&&Number.isInteger(a)&&a>=-1&&a<4);
-          if(seconds&&Date.now()>me.startedAt+seconds*1000)a=-1;
+          if(seconds&&receivedAt>=me.startedAt+seconds*1000)a=-1;
           me.startedAt=null;
         }else if(game==='group')check(Number.isInteger(a)&&people[a]);
         else check(valid(a,240),'Lütfen kısa bir cevap yaz.');
@@ -132,10 +132,11 @@ export async function play(cache,b){
     }
     const done=me.answers.length;
     const roster=people.flatMap((p,i)=>p?[{seat:i,name:p.name,done:p.answers.length,
+      votesCast:game==='group'?p.answers.filter(Number.isInteger).length:undefined,
       score:game==='quiz'&&i!==0&&p.answers.length===count?p.answers.filter((a,j)=>a===questions[j].correct).length:null,
       reply:game==='daily'&&done?p.answers[0]:undefined}]:[]);
     const results=game==='group'?questions.map((q,j)=>{
-      if(!room.closed&&!(live&&room.round>j)&&!roster.every(p=>p.done>j))return null;
+      if(!room.closed&&!(live&&room.round>j)&&!seats.every((v,i)=>!v||Number.isInteger(people[i]?.answers[j])))return null;
       return {text:q.text,votes:roster.map(p=>people.filter(v=>v?.answers[j]===p.seat).length)};
     }):[];
     const q=questions[game==='group'&&live?room.round:done];
@@ -143,7 +144,7 @@ export async function play(cache,b){
     return {code,seat,host,game,capacity,live,seconds,count,done,roster,results,round:room.round,started:room.started,closed:!!room.closed,
       question:room.started&&player&&q&&(game!=='quiz'||me.startedAt)?{text:q.text,options:q.options}:null,
       remaining:me.startedAt&&seconds?Math.max(0,me.startedAt+seconds*1000-Date.now()):null,
-      feedback:game==='quiz'&&previous?{right:previous.correct===me.answers[done-1],answer:previous.options[previous.correct]}:null};
+      feedback:game==='quiz'&&previous?{expired:me.answers[done-1]===-1,right:previous.correct===me.answers[done-1],answer:previous.options[previous.correct]}:null};
   });
 }
 
@@ -152,10 +153,11 @@ export default async function handler(req,res){
   if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return res.status(405).end();
   try{
     check(req.body&&JSON.stringify(req.body).length<30000);
+    const receivedAt=Date.now();
     let result;
     for(let attempt=0;;attempt++){
       try{
-        result=await play(getCache(),req.body);
+        result=await play(getCache(),req.body,receivedAt);
         break;
       }catch(error){
         // A different function instance may still see the preceding round.
