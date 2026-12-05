@@ -147,7 +147,19 @@ export default async function handler(req,res){
   if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return res.status(405).end();
   try{
     check(req.body&&JSON.stringify(req.body).length<30000);
-    const result=await play(getCache(),req.body);
+    let result;
+    for(let attempt=0;;attempt++){
+      try{
+        result=await play(getCache(),req.body);
+        break;
+      }catch(error){
+        // A different function instance may still see the preceding round.
+        // Only retry indexed operations rejected before any write.
+        if(attempt>=2 || !['begin','answer','next'].includes(req.body.op) ||
+          !(error instanceof Rule) || !/^(Tur değişti|Bilgileri kontrol)/.test(error.message))throw error;
+        await new Promise(resolve=>setTimeout(resolve,900));
+      }
+    }
     // Allow regional cache writes to propagate before the next interaction.
     if(req.body.op!=='state'){
       await new Promise(resolve=>setTimeout(resolve,700));
