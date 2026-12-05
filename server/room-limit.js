@@ -39,6 +39,24 @@ export function limiter(){
         entry.write=entry.pending;
       }
       await entry.pending;
+      if(ok){
+        // Reject lost reservations or observed oversubscription before processing.
+        const reserved=entry.counts[worker].slice();
+        if(op==='create')await new Promise(resolve=>setTimeout(resolve,450));
+        let snapshot=await cache.get(key);
+        for(let retry=0;!snapshot&&retry<3;retry++){
+          await new Promise(resolve=>setTimeout(resolve,350));
+          snapshot=await cache.get(key);
+        }
+        if(!snapshot)throw Error('Quota unavailable');
+        if(scope==='session'&&op==='create'&&
+          (!snapshot[worker]||snapshot[worker][1]<reserved[1]))return false;
+        const merged={...entry.counts};
+        for(const [id,values] of Object.entries(snapshot))
+          merged[id]=values.map((v,i)=>Math.max(v,merged[id]?.[i]??0));
+        for(const i of new Set([0,action]))
+          if(Object.values(merged).reduce((sum,v)=>sum+v[i],0)>limits[i])return false;
+      }
       return ok;
     }
     return (await Promise.all([

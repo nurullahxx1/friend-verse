@@ -5,15 +5,21 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function enterRoom(api, code, active = () => true) {
   const deadline = Date.now() + 90000;
   let claim = true;
+  await wait(Math.random()*1800);
   for (let attempt = 0; active(); attempt++) {
     try {
       if (claim) {
         await api('join', {code});
         claim = false;
-        await wait(900);
+        await wait(2600);
       }
       if (!active()) break;
-      return await api('state', {code});
+      const first=await api('state',{code});
+      await wait(1200);
+      if(!active())break;
+      const confirmed=await api('state',{code});
+      if(first.seat!==confirmed.seat)throw Object.assign(Error(),{reason:'seat'});
+      return confirmed;
     } catch (e) {
       if (e.reason === 'seat') claim = true;
       else if (e.reason !== 'temporary' && !(e.reason === 'missing' && attempt < 2)) throw e;
