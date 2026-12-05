@@ -136,7 +136,13 @@ export default async function handler(req,res){
   if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return res.status(405).end();
   try{
     check(req.body&&JSON.stringify(req.body).length<30000);
-    res.json(await play(getCache(),req.body));
+    const result=await play(getCache(),req.body);
+    // Allow regional cache writes to propagate before the next interaction.
+    if(req.body.op!=='state'){
+      await new Promise(resolve=>setTimeout(resolve,700));
+      if(result.remaining!=null)result.remaining=Math.max(0,result.remaining-700);
+    }
+    res.json(result);
   }catch(e){
     res.status(e instanceof Rule?400:503).json({error:e instanceof Rule?e.message:'Odaya ulaşamadık. Yeniden dene.'});
   }

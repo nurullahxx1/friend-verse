@@ -115,15 +115,17 @@ export function rooms(name,show){
    const refresh=button(m,'Güncelle',()=>send(),true);
    let busy=false,signature='',answerText='';
    async function send(op='state',data={}){
-     if(busy||!m.isConnected)return;
+     if(!m.isConnected)return;
+     if(busy){msg.textContent='Oda güncelleniyor. Birazdan tekrar dene.';return}
      busy=true;clearTimeout(timer);refresh.disabled=true;
+     if(op!=='state')area.inert=true;
      try{
        const s=await api(op,{code,...data});
        if(!m.isConnected)return;
        msg.textContent='';draw(s);
        if(!s.closed && !(s.game==='quiz'&&s.question))timer=setTimeout(poll,s.live?5000:18000);
      }catch(e){msg.textContent=e.message+' Güncelle veya yeniden dene.'}
-     finally{busy=false;refresh.disabled=false}
+     finally{busy=false;refresh.disabled=false;area.inert=false}
    }
    function poll(){if(document.hidden)timer=setTimeout(poll,5000);else send()}
    function draw(s){
