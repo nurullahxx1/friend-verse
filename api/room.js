@@ -67,6 +67,10 @@ export async function play(cache,b,receivedAt=Date.now()){
           check(valid(text,180)&&Array.isArray(options)&&options.length===4&&options.every(o=>valid(o,80))&&Number.isInteger(correct)&&correct>=0&&correct<4);
           return {text,options,correct};
         });
+      }else if(b.custom!==undefined){
+        check(Array.isArray(b.custom)&&b.custom.length===(game==='group'?5:1)&&
+          b.custom.every(s=>valid(s,180)),'Soruları kontrol et. Her soru 1–180 karakter olmalı.');
+        questions=b.custom.map(s=>({text:s.trim()}));
       }else if(game==='daily') questions=[{text:daily[Math.floor((Date.now()+10800000)/86400000)%daily.length]}];
       else {
         const pool=[...group];

@@ -19,6 +19,7 @@ export function rooms(name,show){
  try{saved=JSON.parse(sessionStorage.getItem(storage))}catch{}
  if(!saved||saved.name!==name)saved={name,secret:crypto.randomUUID(),codes:[]};
  let editor,draft,timer,clock,active=true;
+ const prompts={group:Array(5).fill(''),daily:['']};
  function remember(code){
    saved.codes=[code,...saved.codes.filter(c=>c!==code)].slice(0,20);
    try{sessionStorage.setItem(storage,JSON.stringify(saved))}catch{}
@@ -50,11 +51,12 @@ export function rooms(name,show){
      add(card,'small',badge+'   ·   2–50 kişi');
      add(card,'h2',title);add(card,'p',desc);
      if(game==='quiz')button(card,editor?'Teste devam et':'Test oluştur',edit);
+     else button(card,'Test oluştur',()=>compose(game));
      button(card,'Oda kur',()=>{
        if(game!=='quiz')return setup(game);
        edit();
        if(!editor.querySelector('[data-complete]').hidden)editor.querySelector('[data-save]').click();
-     },game==='quiz');
+     },true);
      button(card,'Odaya katıl',()=>join(),true);
    }
    if(saved.codes.length){
@@ -89,8 +91,27 @@ export function rooms(name,show){
      return enterRoom(api,code,()=>m.isConnected);
    });
  }
- function setup(game){
-   const m=page(games[game][0],game==='quiz'?edit:home);
+ function compose(game){
+   const m=page(games[game][0]);
+   add(m,'p',game==='group'?'Beş tur için sorularını yaz. Her turda oyuncular odadan birini seçer.':'Bugün odandakilere ne sormak istersin? Herkes kendi cevabını yazacak.');
+   const inputs=prompts[game].map((value,i)=>{
+     const input=field(m,'Soru '+(i+1),'textarea');
+     input.value=value;input.maxLength=180;input.required=true;
+     input.placeholder=game==='group'?'Kim daha çok sürpriz yapar?':'Birlikte nereye gitmek isterdin?';
+     input.oninput=()=>{prompts[game][i]=input.value;input.setCustomValidity('')};
+     return input;
+   });
+   button(m,'Oda ayarları',()=>{
+     for(const input of inputs){
+       if(!input.value.trim())input.setCustomValidity('Lütfen sorunu yaz.');
+       if(!input.reportValidity())return;
+     }
+     setup(game,prompts[game].map(s=>s.trim()));
+   });
+ }
+ function setup(game,custom){
+   const m=page(games[game][0],game==='quiz'?edit:custom?()=>compose(game):home);
+   if(game!=='quiz')add(m,'p',custom?'Bu odada yazdığın sorular kullanılacak.':'Bu odada hazır sorular kullanılacak.');
    const capacity=field(m,'Kişi sınırı (sen dahil, 2–50)','input');
    Object.assign(capacity,{type:'number',min:2,max:50,value:8,required:true});
    const mode=field(m,'Nasıl oynayalım?','select');
@@ -104,7 +125,7 @@ export function rooms(name,show){
    if(game==='group')add(m,'p','Herkes katılınca oyunu başlat. Sonrasında yeni oyuncu alınmaz. Birlikte oynarken turları sen ilerletirsin.');
    form(m,'Oda kur',async()=>{
      if(!capacity.reportValidity())throw Error('2–50 arasında bir tam sayı seç.');
-     const result=await api('create',{game,capacity:+capacity.value,live:!mode.selectedIndex,seconds:+(duration?.value||0),questions:game==='quiz'?draft:undefined});
+     const result=await api('create',{game,custom,capacity:+capacity.value,live:!mode.selectedIndex,seconds:+(duration?.value||0),questions:game==='quiz'?draft:undefined});
      if(game==='quiz'&&m.isConnected)editor=draft=null;
      return result;
    });
