@@ -1,6 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import handler,{play} from '../api/room.js';
+import {limiter} from '../server/room-limit.js';
+test('independent workers share quotas across networks and reset each minute',async()=>{
+ const cache=new Map(), workers=[limiter(),limiter()];
+ for(let i=0;i<10;i++)assert(await workers[i%2](cache,i,'same','create',0));
+ assert.equal(await limiter()(cache,11,'same','create',0),false);
+ assert(await workers[0](cache,11,'same','create',60000));
+});
 test('rejects foreign origins, invalid payloads and excessive room creation',async()=>{
  const secret=crypto.randomUUID();
  async function status(headers={},body={op:'create',secret}){

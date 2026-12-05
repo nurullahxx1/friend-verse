@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "regions": ["iad1"],
   "buildCommand": "",
   "outputDirectory": "dist",
   "rewrites": [{ "source": "/test/:token", "destination": "/index.html" }],

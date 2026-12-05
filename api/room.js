@@ -1,4 +1,6 @@
 import { getCache } from '@vercel/functions';
+import { limiter } from '../server/room-limit.js';
+const admit=limiter();
 import { randomBytes, createHash, randomInt } from 'node:crypto';
 process.env.RUNTIME_CACHE_TIMEOUT ??= '4000';
 
@@ -190,6 +192,10 @@ export default async function handler(req,res){
       (req.body.op==='create'&&(!allowed('create:'+ip,60)||!allowed('create-session:'+req.body.secret,10)))||
       (req.body.op==='join'&&!allowed('join:'+ip,600)))return limited();
     const receivedAt=Date.now();
+    if(process.env.VERCEL&&(!ip||process.env.VERCEL_REGION!=='iad1'||
+      !process.env.RUNTIME_CACHE_ENDPOINT||!process.env.RUNTIME_CACHE_HEADERS||
+      process.env.RUNTIME_CACHE_DISABLE_BUILD_CACHE==='true'))throw Error('Shared cache unavailable');
+    if(!await admit(getCache(),ip,req.body.secret,req.body.op,receivedAt))return limited();
     let result;
     for(let attempt=0;;attempt++){
       try{
