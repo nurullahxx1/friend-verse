@@ -1,5 +1,6 @@
 import { getCache } from '@vercel/functions';
 import { randomBytes, createHash, randomInt } from 'node:crypto';
+process.env.RUNTIME_CACHE_TIMEOUT ??= '4000';
 
 const daily = ['Yarın nerede uyanmak isterdin?', 'Bugünün bir şarkısı olsa hangisi olurdu?', 'Birlikte öğrenmek istediğin şey ne?', 'Seni son zamanlarda ne güldürdü?', 'Bir günlüğüne hangi yeteneği isterdin?', 'Hangi anını yeniden yaşamak isterdin?', 'Küçükken en sevdiğin oyun neydi?', 'Birlikte hangi yemeği yapalım?', 'Sana iyi gelen küçük bir şey ne?', 'Hayalindeki hafta sonu nasıl geçer?'];
 const group = ['Kim daha çok sürpriz yapar?', 'Kim daha çok yeni yerler keşfeder?', 'Kim daha çok şarkı mırıldanır?', 'Kim daha çok fotoğraf çeker?', 'Kim daha çok grubu güldürür?', 'Kim daha çok yeni tatlar dener?', 'Kim daha çok hayal kurar?', 'Kim daha çok plan yapar?'];
@@ -61,8 +62,17 @@ export async function play(cache,b){
     check(room&&room.until>Date.now(),'Oda bulunamadı veya süresi doldu.');
     const {owner,game,live,questions,capacity,seconds}=room;
     const host=id===owner;
-    const seats=room.seats||[owner,...await Promise.all(Array.from({length:capacity-1},(_,i)=>cache.get(slot(i+1))))];
+    const shared=['state','begin','answer'].includes(op);
+    const seats=room.seats||[owner,...await Promise.all(Array.from({length:capacity-1},(_,i)=>shared?recent(cache,slot(i+1)):cache.get(slot(i+1))))];
     let seat=seats.indexOf(id);
+    if(shared&&!room.seats&&!host){
+      if(seat<0){
+        const fresh=await Promise.all(seats.map((_,i)=>i?cache.get(slot(i)):owner));
+        seats.splice(0,seats.length,...fresh);
+        seat=seats.indexOf(id);
+      }
+      if(seat>0&&await cache.get(slot(seat))!==id)seat=-1;
+    }
     if(op==='join'&&seat<0){
       check(!room.seats&&!room.closed,'Bu oda yeni katılıma kapalı.');
       check(valid(b.name,30));
@@ -76,7 +86,7 @@ export async function play(cache,b){
       return {code};
     }
     check(seat>=0,'Katılım doğrulanamadı. Kodla yeniden katıl.');
-    const people=await Promise.all(seats.map(v=>!v?null:op==='state'&&v!==id?recent(cache,user(v)):cache.get(user(v))));
+    const people=await Promise.all(seats.map(v=>!v?null:shared&&v!==id?recent(cache,user(v)):cache.get(user(v))));
     const me=people[seat];
     check(me&&people[0],'Oturum verileri artık erişilebilir değil.');
     const count=questions.length;
@@ -113,6 +123,7 @@ export async function play(cache,b){
         me.answers[current]=a;
       }
       await put(user(id),me);
+      check(JSON.stringify(await cache.get(user(id)))===JSON.stringify(me),'Kayıt doğrulanamadı. Güncelle ve yeniden dene.');
     }
     const done=me.answers.length;
     const roster=people.flatMap((p,i)=>p?[{seat:i,name:p.name,done:p.answers.length,

@@ -78,7 +78,18 @@ export function rooms(name,show){
  function join(code=''){
    const m=page('Odaya katıl');
    const input=field(m,'Oda kodu','input');input.value=code;input.maxLength=16;
-   form(m,'Katıl',()=>api('join',{code:input.value.trim().toUpperCase()}));
+   form(m,'Katıl',async()=>{
+     const code=input.value.trim().toUpperCase();
+     for(let attempt=0;;attempt++){
+       try{
+         await api('join',{code});
+         return await api('state',{code});
+       }catch(e){
+         if(attempt>=5||!m.isConnected||!/yeniden|doğrulanamadı/i.test(e.message))throw e;
+         await new Promise(resolve=>setTimeout(resolve,500+Math.random()*1800));
+       }
+     }
+   });
  }
  function setup(game){
    const m=page(games[game][0],game==='quiz'?edit:home);

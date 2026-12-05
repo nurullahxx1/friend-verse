@@ -1,28 +1,22 @@
 # Arkadaşlık Evreni
 
-Arkadaşlık temalı web uygulaması. Misafir girişi, soru önerileri içeren bir test editörü, paylaşılabilir arkadaşlık testleri ve sonuç ekranları içerir.
+[Uygulamayı aç](https://friend-vercee.vercel.app/)
 
-## Yerelde çalıştırma
+1. Misafir olarak devam et. İstersen takma ad yaz.
+2. Bir karttan oda kur veya arkadaşının koduyla katıl. Test için önce soruları hazırla ve her doğru şıkkı seç.
+3. Kurucu dahil 2–50 kişi ve oyun biçimini seç. Daveti paylaş. Kodu alan herkes katılabilir ve iletebilir.
+4. Testte süre soruyu açınca başlar. Puanlar odada görünür. Kim Daha Çok için herkes katıldıktan sonra başlat. Günün Sorusunda cevap yazınca diğer cevaplar açılır.
+5. Aynı sekmede aynı adla Son odaların bölümünden dön. Bağlantı kesilirse Güncelle düğmesini kullan. Kurucu odayı kapatarak yeni cevapları durdurabilir.
 
-Bu klasörde aşağıdaki komutu çalıştırıp `http://localhost:4173` adresini aç.
+Odalar Vercel Runtime Cache üzerinde en fazla 24 saat erişilebilir ve daha erken kaybolabilir. Çıkışta veya sekme kapanınca yönetim erişimi kaybolabilir. Taslaklar sayfa yenilenince silinir. Gerçek hesap girişi yoktur.
 
-```sh
-python -m http.server 4173 --bind 127.0.0.1 --directory dist
-```
+## Geliştirme
 
-Uygulama, bir derleme adımı ya da paket kurulumu gerektirmeyen HTML, CSS ve JavaScript modüllerinden oluşur.
+Node.js 22 veya üstüyle npm ci ve npm test çalıştır. Vercel CLI ile vercel dev kullan. Yerel önbellek süreçle sınırlıdır. Statik sunucu oyun API’sini çalıştırmaz. dist/rooms.js ve api/room.js oyunları, dist/config.js uygulama adını yönetir.
 
-## Düzenleme
+## Eski test bağlantıları için isteğe bağlı Postgres altyapısı
 
-- `dist/config.js` uygulama adını ve sayfa dilini tanımlar. Giriş metinleri HTML şablonunda, pencere ve ana ekran metinleri ilgili bileşenlerde bulunur.
-- `dist/style.css` paleti, ortak ölçüleri ve giriş ekranını tanımlar.
-- `dist/dialogs.js` giriş yöntemi bildirimlerini ve misafir formunu yönetir. `dist/app.js` tercihleri görünüm değişikliklerine bağlar.
-- `dist/dashboard.js` misafir karşılamasını ve “Yakında” kartlarını oluşturur.
-
-Kaydedilmemiş taslak açık sayfada kalır. GitHub, Google, e-posta veya telefon hesabı gerektirmeden misafir olarak bir test hazırlayabilirsin. Basit Python sunucusu giriş ekranını ve taslak editörünü önizler. Kalıcı kayıt ve paylaşım için Vercel API’si ve Postgres bağlantısı gerekir.
-
-## Vercel’de kalıcı kayıt ve paylaşımı açma
-
+Aşağıdaki bölüm yalnızca eski API içindir. Yeni odalar veritabanı gerektirmez ve bu ayarlarla kalıcı hale gelmez.
 1. Mevcut Supabase Postgres projesini kullan. Yeni bir kurulumda SQL Editor’da önce [001_quizzes.sql](migrations/001_quizzes.sql), sonra [002_guest_sessions.sql](migrations/002_guest_sessions.sql) çalıştır. İlk migration zaten uygulandıysa yalnızca 002’yi çalıştır. 002, önceki testleri ve sonuçları korur. Şemayı Supabase Data API’nin açık şemalarına ekleme.
 2. Supabase **Connect** ekranından **Transaction pooler** bağlantı bilgisini al. Vercel projesinde **Settings → Environment Variables** bölümünde **Production** için `DATABASE_URL` değişkenini oluştur. Bağlantı değerini doğrudan Vercel’e gir. Parolada özel karakter varsa URI biçiminde kodlandığından emin ol ve bağlantıyı TLS üzerinden kullan. Bu değer kaynak koduna, sohbete veya istemci ortam değişkenlerine konmamalı. Bkz. [Supabase bağlantı rehberi](https://supabase.com/docs/guides/database/connecting-to-postgres) ve [Vercel ortam değişkenleri](https://vercel.com/docs/environment-variables).
 3. Güncel kodu Vercel’e bağlı GitHub deposunun üretim dalına gönder ve dağıtımı başlat. Vercel kök dizini repo kökü olmalıdır. `vercel.json` statik dosyaları `dist` üzerinden sunar ve `/test/<token>` yolunu açar. `api/quiz.js` sunucuda çalışır. Preview kullanacaksan üretim verilerinden ayrı bir veri tabanı önerilir.
@@ -55,3 +49,4 @@ Bir misafir kaydı bir tarayıcı yetkisini temsil eder ve eski test sahipleri d
 ## Testler
 
 `npm ci` ve ardından `npm test` çalıştır. Testler migration’ı yerel PostgreSQL motorunda çalıştırır ve uygulama API’sini üretim hesabına dokunmadan sınar.
+
