@@ -43,4 +43,5 @@
 .art b{width:36px;height:36px;font-size:26px;box-shadow:3px 4px var(--a)}
 .art:before,.art:after{display:none}
 .tile button{padding:8px 4px}
+.tile.quiz button:first-of-type{grid-column:1/-1}
 }

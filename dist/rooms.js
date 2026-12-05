@@ -49,8 +49,13 @@ export function rooms(name,show){
      const art=add(card,'div','','art');art.setAttribute('aria-hidden','true');add(art,'b',icon);
      add(card,'small',badge+'   ·   2–50 kişi');
      add(card,'h2',title);add(card,'p',desc);
-     button(card,game==='quiz'?(editor?'Teste devam et':'Test oluştur'):'Oda kur',()=>game==='quiz'?edit():setup(game));
-     button(card,'Kodla katıl',()=>join(),true);
+     if(game==='quiz')button(card,editor?'Teste devam et':'Test oluştur',edit);
+     button(card,'Oda kur',()=>{
+       if(game!=='quiz')return setup(game);
+       edit();
+       if(!editor.querySelector('[data-complete]').hidden)editor.querySelector('[data-save]').click();
+     },game==='quiz');
+     button(card,'Odaya katıl',()=>join(),true);
    }
    if(saved.codes.length){
      add(m,'h2','Son odaların');
